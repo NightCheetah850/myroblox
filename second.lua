@@ -96,7 +96,7 @@ MinimizeCorner.Parent=MinimizeButton
 local CloseButton=Instance.new("TextButton")
 CloseButton.Size=UDim2.new(0,18,0,18)
 CloseButton.Position=UDim2.new(1,-23,0.5,-9)
-CloseButton.Text="Ã"
+CloseButton.Text="×"
 CloseButton.TextColor3=Color3.fromRGB(255,255,255)
 CloseButton.Font=Enum.Font.GothamBold
 CloseButton.TextSize=16
@@ -906,7 +906,7 @@ ScriptListLayout.Parent=ScriptListScroll
 local UpButton=Instance.new("TextButton")
 UpButton.Size=UDim2.new(0,60,0,60)
 UpButton.Position=UDim2.new(1,-150,1,-180)
-UpButton.Text="â"
+UpButton.Text="↑"
 UpButton.TextColor3=Color3.fromRGB(255,255,255)
 UpButton.Font=Enum.Font.GothamBold
 UpButton.TextSize=24
@@ -923,7 +923,7 @@ UpButtonCorner.Parent=UpButton
 local DownButton=Instance.new("TextButton")
 DownButton.Size=UDim2.new(0,60,0,60)
 DownButton.Position=UDim2.new(1,-150,1,-100)
-DownButton.Text="â"
+DownButton.Text="↓"
 DownButton.TextColor3=Color3.fromRGB(255,255,255)
 DownButton.Font=Enum.Font.GothamBold
 DownButton.TextSize=24
@@ -1010,9 +1010,6 @@ _G.MilkyExtraRibbon = {
 local GENERAL_RIBBON_URL = "https://raw.githubusercontent.com/NightCheetah850/myroblox/refs/heads/main/modtools.lua"
 local EXTRA_RIBBON_URL = "https://raw.githubusercontent.com/NightCheetah850/myroblox/refs/heads/main/extra.lua"
 
-local generalRibbonLoaded = false
-local extraRibbonLoaded = false
-
 local function showExternalError(container, msg)
     local lbl = container:FindFirstChild("MilkyExternalError")
     if not lbl then
@@ -1036,7 +1033,7 @@ local function loadExternalRibbon(url, container, loadedFlagName)
     if _G[loadedFlagName] then return end
 
     local ok, code = pcall(function()
-        return game:HttpGet(url, true)
+        return game:HttpGet(url)
     end)
     if not ok or type(code) ~= "string" or #code == 0 then
         showExternalError(container, "Gagal fetch ribbon: " .. tostring(code))
@@ -1049,9 +1046,8 @@ local function loadExternalRibbon(url, container, loadedFlagName)
         return
     end
 
-    local env = setmetatable({}, { __index = _G })
-    setfenv(fn, env)
-
+    -- Tidak pakai setfenv: biarkan file eksternal jalan di env executor
+    -- (game, workspace, task, _G, fireproximityprompt, dsb. semua tersedia).
     local ok2, err2 = pcall(fn)
     if not ok2 then
         showExternalError(container, "Error runtime: " .. tostring(err2))
@@ -1378,7 +1374,7 @@ local function updateScriptList()
 
         local statusText=""
         if scriptData.verified then
-            statusText=statusText.."â "
+            statusText=statusText.."✓ "
         end
         if not scriptData.key then
             statusText=statusText.."Free "
@@ -1387,7 +1383,7 @@ local function updateScriptList()
             statusText=statusText.."Universal "
         end
         if scriptData.isPatched then
-            statusText=statusText.."â  Patched "
+            statusText=statusText.."⚠ Patched "
         end
 
         scriptStatus.Text=statusText~="" and statusText or "No info"
@@ -1402,7 +1398,7 @@ local function updateScriptList()
         scriptStats.Size=UDim2.new(1,-10,0,15)
         scriptStats.Position=UDim2.new(0,5,0,50)
         scriptStats.BackgroundTransparency=1
-        scriptStats.Text="ð "..scriptData.likeCount.." | ð "..scriptData.views
+        scriptStats.Text="👍 "..scriptData.likeCount.." | 👁 "..scriptData.views
         scriptStats.TextColor3=Color3.fromRGB(150,150,150)
         scriptStats.Font=Enum.Font.Gotham
         scriptStats.TextSize=10
@@ -1851,6 +1847,11 @@ local function destroyScript()
     if isNoclipping then cleanUpNoclip() end
     cleanUpHead()
     cleanUpBrightness()
+
+    -- Panggil cleanup eksternal jika ada
+    if _G.MilkyGeneralRibbon and _G.MilkyGeneralRibbon.cleanupModTools then
+        pcall(_G.MilkyGeneralRibbon.cleanupModTools)
+    end
 
     if playerAddedConn then
         playerAddedConn:Disconnect()
