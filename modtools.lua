@@ -3,7 +3,6 @@
 -- Di-load oleh menu utama via _G.MilkyGeneralRibbon
 
 -- ==================== AMBIL KONTEKS ====================
--- Coba getgenv() lalu _G; kalau dua-duanya tidak ada, error.
 local shared = nil
 if type(getgenv) == "function" then
     local ok, env = pcall(getgenv)
@@ -37,6 +36,14 @@ local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+
+-- ==================== CLEANUP SEBELUM RELOAD ====================
+-- Karena menu utama sekarang selalu menjalankan ulang modtools.lua
+-- setiap kali ribbon General diklik, kita harus memutus koneksi lama
+-- dulu supaya tidak terjadi callback ganda / memory leak.
+if ctx.cleanupModTools then
+    pcall(ctx.cleanupModTools)
+end
 
 -- Bersihkan isi container lama
 for _, c in ipairs(container:GetChildren()) do
@@ -154,7 +161,7 @@ end
 -- ==================== FITUR ====================
 -- 1. INFINITE JUMP
 -- Memakai JumpRequest bila tersedia; fallback ke InputBegan tanpa
--- pemeriksaan gpe (yang dulu membuat Space tidak pernah memicu).
+-- pemeriksaan gpe (Space dianggap gameProcessed di sebagian konteks).
 local function setInfJump(state)
     infJumpEnabled = state
     if infJumpConn then
@@ -175,7 +182,6 @@ local function setInfJump(state)
     if UserInputService.JumpRequest then
         infJumpConn = UserInputService.JumpRequest:Connect(tryJump)
     else
-        -- Fallback: tanpa cek gpe (Space dianggap gameProcessed)
         infJumpConn = UserInputService.InputBegan:Connect(function(input)
             if input.KeyCode == Enum.KeyCode.Space then
                 tryJump()
