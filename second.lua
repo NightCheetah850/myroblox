@@ -8,6 +8,18 @@ local HttpService=game:GetService("HttpService")
 local CoreGui=game:GetService("CoreGui")
 local Lighting=game:GetService("Lighting")
 
+-- Reset flag load ribbon eksternal setiap kali script dijalankan ulang
+_G.MilkyGeneralRibbonLoaded=false
+_G.MilkyExtraRibbonLoaded=false
+
+-- Bersihkan ScreenGui Milky yang tersisa dari eksekusi sebelumnya
+-- (mencegah konflik saat destroy lalu re-execute di sesi yang sama)
+for _,gui in ipairs(CoreGui:GetChildren()) do
+    if gui:IsA("ScreenGui") and gui.Name:find("MilkyFloatingMenu_") then
+        pcall(function() gui:Destroy() end)
+    end
+end
+
 -- Main GUI dengan ZIndex tinggi agar tampil di atas UI lain
 local ScreenGui=Instance.new("ScreenGui")
 ScreenGui.Name="MilkyFloatingMenu_"..HttpService:GenerateGUID(false):sub(1,8)
@@ -270,23 +282,16 @@ ScriptRibbon.TextSize=11
 ScriptRibbon.ZIndex=10002
 ScriptRibbon.Parent=RibbonFrame
 
--- ContentFrame diubah menjadi ScrollingFrame agar bisa di-scroll jika konten melebihi layar
-local ContentFrame=Instance.new("ScrollingFrame")
+local ContentFrame=Instance.new("Frame")
 ContentFrame.Size=UDim2.new(1,0,1,-40)
 ContentFrame.Position=UDim2.new(0,0,0,40)
 ContentFrame.BackgroundTransparency=1
-ContentFrame.BorderSizePixel=0
-ContentFrame.ScrollBarThickness=6
-ContentFrame.ScrollBarImageColor3=Color3.fromRGB(100,100,100)
-ContentFrame.CanvasSize=UDim2.new(0,0,0,600)
-ContentFrame.ScrollingDirection=Enum.ScrollingDirection.Y
-ContentFrame.ElasticBehavior=Enum.ElasticBehavior.Never
 ContentFrame.ZIndex=10001
 ContentFrame.Parent=ContentArea
 
 -- Utama Content
 local UtamaContent=Instance.new("Frame")
-UtamaContent.Size=UDim2.new(1,0,0,600)
+UtamaContent.Size=UDim2.new(1,0,1,0)
 UtamaContent.Position=UDim2.new(0,0,0,0)
 UtamaContent.BackgroundTransparency=1
 UtamaContent.Visible=true
@@ -582,7 +587,7 @@ PlayerListLayout.Parent=PlayerListScroll
 
 -- ==================== GENERAL CONTENT (dari file eksternal) ====================
 local GeneralContent=Instance.new("Frame")
-GeneralContent.Size=UDim2.new(1,0,0,600)
+GeneralContent.Size=UDim2.new(1,0,1,0)
 GeneralContent.Position=UDim2.new(0,0,0,0)
 GeneralContent.BackgroundTransparency=1
 GeneralContent.Visible=false
@@ -591,7 +596,7 @@ GeneralContent.Parent=ContentFrame
 
 -- ==================== EXTRA CONTENT (dari file eksternal) ====================
 local ExtraContent=Instance.new("Frame")
-ExtraContent.Size=UDim2.new(1,0,0,600)
+ExtraContent.Size=UDim2.new(1,0,1,0)
 ExtraContent.Position=UDim2.new(0,0,0,0)
 ExtraContent.BackgroundTransparency=1
 ExtraContent.Visible=false
@@ -600,7 +605,7 @@ ExtraContent.Parent=ContentFrame
 
 -- Tween Content
 local TweenContent=Instance.new("Frame")
-TweenContent.Size=UDim2.new(1,0,0,600)
+TweenContent.Size=UDim2.new(1,0,1,0)
 TweenContent.Position=UDim2.new(0,0,0,0)
 TweenContent.BackgroundTransparency=1
 TweenContent.Visible=false
@@ -698,7 +703,7 @@ WaypointListLayout.Parent=WaypointListScroll
 
 -- Script Content
 local ScriptContent=Instance.new("Frame")
-ScriptContent.Size=UDim2.new(1,0,0,600)
+ScriptContent.Size=UDim2.new(1,0,1,0)
 ScriptContent.Position=UDim2.new(0,0,0,0)
 ScriptContent.BackgroundTransparency=1
 ScriptContent.Visible=false
@@ -1017,6 +1022,10 @@ _G.MilkyExtraRibbon = {
 local GENERAL_RIBBON_URL = "https://raw.githubusercontent.com/NightCheetah850/myroblox/refs/heads/main/modtools.lua"
 local EXTRA_RIBBON_URL = "https://raw.githubusercontent.com/NightCheetah850/myroblox/refs/heads/main/extra.lua"
 
+-- Cache kode hasil fetch; fetch cukup sekali per URL.
+-- Setiap tab diklik, isi container selalu di-rebuild.
+local ribbonCodeCache = {}
+
 local function showExternalError(container, msg)
     local lbl = container:FindFirstChild("MilkyExternalError")
     if not lbl then
@@ -1036,42 +1045,45 @@ local function showExternalError(container, msg)
     lbl.Visible = true
 end
 
-local function loadExternalRibbon(url, container, loadedFlagName)
-    if _G[loadedFlagName] then return end
-
-    local ok, code = pcall(function()
-        return game:HttpGet(url)
-    end)
-    if not ok or type(code) ~= "string" or #code == 0 then
-        showExternalError(container, "Gagal fetch ribbon: " .. tostring(code))
+local function loadExternalRibbon(url, container, chunkName)
+    -- Jangan bikin UI kalau container sudah mati / orphan
+    if not container or not container.Parent then
         return
     end
 
-    local fn, err = loadstring(code, loadedFlagName)
+    local code = ribbonCodeCache[url]
+    if not code then
+        local ok, result = pcall(function() return game:HttpGet(url) end)
+        if not ok or type(result) ~= "string" or #result == 0 then
+            showExternalError(container, "Gagal fetch ribbon: " .. tostring(result))
+            return
+        end
+        ribbonCodeCache[url] = result
+        code = result
+    end
+
+    local fn, err = loadstring(code, chunkName)
     if not fn then
         showExternalError(container, "Error compile: " .. tostring(err))
         return
     end
 
-    -- Tidak pakai setfenv: biarkan file eksternal jalan di env executor
-    -- (game, workspace, task, _G, fireproximityprompt, dsb. semua tersedia).
     local ok2, err2 = pcall(fn)
     if not ok2 then
         showExternalError(container, "Error runtime: " .. tostring(err2))
         return
     end
 
-    _G[loadedFlagName] = true
     local e = container:FindFirstChild("MilkyExternalError")
     if e then e:Destroy() end
 end
 
 local function loadGeneralRibbon()
-    loadExternalRibbon(GENERAL_RIBBON_URL, GeneralContent, "MilkyGeneralRibbonLoaded")
+    loadExternalRibbon(GENERAL_RIBBON_URL, GeneralContent, "MilkyGeneralRibbon")
 end
 
 local function loadExtraRibbon()
-    loadExternalRibbon(EXTRA_RIBBON_URL, ExtraContent, "MilkyExtraRibbonLoaded")
+    loadExternalRibbon(EXTRA_RIBBON_URL, ExtraContent, "MilkyExtraRibbon")
 end
 
 -- ==================== FUNGSI UTAMA ====================
@@ -1859,6 +1871,13 @@ local function destroyScript()
     if _G.MilkyGeneralRibbon and _G.MilkyGeneralRibbon.cleanupModTools then
         pcall(_G.MilkyGeneralRibbon.cleanupModTools)
     end
+    if _G.MilkyExtraRibbon and _G.MilkyExtraRibbon.cleanupExtra then
+        pcall(_G.MilkyExtraRibbon.cleanupExtra)
+    end
+
+    -- Hapus referensi konteks global supaya eksekusi ulang bersih
+    _G.MilkyGeneralRibbon=nil
+    _G.MilkyExtraRibbon=nil
 
     if playerAddedConn then
         playerAddedConn:Disconnect()
@@ -1879,9 +1898,6 @@ end
 
 -- ==================== FUNGSI RIBBON SWITCHING ====================
 local function switchRibbon(ribbonName)
-    -- Reset posisi scroll ke atas saat ganti ribbon
-    ContentFrame.CanvasPosition=Vector2.new(0,0)
-
     UtamaContent.Visible=false
     GeneralContent.Visible=false
     ExtraContent.Visible=false
