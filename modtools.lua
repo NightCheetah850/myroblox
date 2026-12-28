@@ -27,6 +27,7 @@ local fullbrightEnabled = false
 local antiAfkEnabled = false
 
 local infJumpConn = nil
+local infJumpCharConn = nil
 local xrayParts = {}
 local promptConn = nil
 local antiAfkConn = nil
@@ -48,7 +49,6 @@ local function firePrompt(prompt)
 end
 
 -- ==================== UI: SCROLL + LAYOUT ====================
--- Dibuat lebih dulu supaya createToggle bisa parent ke scroll.
 local scroll = Instance.new("ScrollingFrame")
 scroll.Size = UDim2.new(0, 310, 0, 360)
 scroll.Position = UDim2.new(0, 20, 0, 45)
@@ -132,25 +132,39 @@ end
 
 -- ==================== FITUR ====================
 -- 1. INFINITE JUMP
+-- Memakai UserInputService.JumpRequest: event ini terpicu setiap kali
+-- pemain meminta lompat (di darat maupun di udara). Dengan memaksa
+-- humanoid:ChangeState(Jumping), karakter melompat lagi meskipun belum
+-- menyentuh tanah — persis perilaku Infinite Yield.
 local function setInfJump(state)
     infJumpEnabled = state
+
     if infJumpConn then
         infJumpConn:Disconnect()
         infJumpConn = nil
     end
+    if infJumpCharConn then
+        infJumpCharConn:Disconnect()
+        infJumpCharConn = nil
+    end
+
     if not state then return end
 
-    infJumpConn = UserInputService.InputBegan:Connect(function(input, gpe)
-        if gpe then return end
-        if not infJumpEnabled then return end
-        if input.KeyCode ~= Enum.KeyCode.Space then return end
-
+    local function onJumpRequest()
         local char = LocalPlayer.Character
         if not char then return end
         local humanoid = char:FindFirstChildOfClass("Humanoid")
-        if humanoid then
+        if humanoid and humanoid.Health > 0 then
             humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
         end
+    end
+
+    infJumpConn = UserInputService.JumpRequest:Connect(onJumpRequest)
+
+    -- Humanoid diambil fresh di onJumpRequest, tapi koneksi ini berguna
+    -- untuk memastikan tidak ada state basi setelah respawn.
+    infJumpCharConn = LocalPlayer.CharacterAdded:Connect(function()
+        -- no-op; referensi diambil per panggilan JumpRequest
     end)
 end
 
@@ -295,6 +309,7 @@ end)
 -- ==================== CLEANUP ====================
 ctx.cleanupModTools = function()
     if infJumpConn then infJumpConn:Disconnect() end
+    if infJumpCharConn then infJumpCharConn:Disconnect() end
     if promptConn then promptConn:Disconnect() end
     if antiAfkConn then antiAfkConn:Disconnect() end
     setXray(false)
