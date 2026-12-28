@@ -1,6 +1,6 @@
 -- modtools.lua — Ribbon "General" untuk Milky Menu
 -- Fitur: Infinite Jump, Xray, Instant Proximity Prompt, Fullbright, Anti-AFK
--- Di-load oleh menu utama melalui _G.MilkyGeneralRibbon
+-- Di-load oleh menu utama via _G.MilkyGeneralRibbon
 
 local ctx = _G.MilkyGeneralRibbon
 if not ctx then
@@ -11,15 +11,15 @@ local container = ctx.content
 local LocalPlayer = ctx.localPlayer
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
-local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 
 -- Bersihkan isi container lama (jika ribbon di-reload)
 for _, c in ipairs(container:GetChildren()) do
     c:Destroy()
 end
 
--- ==================== VARIABEL STATE ====================
+-- ==================== STATE ====================
 local infJumpEnabled = false
 local xrayEnabled = false
 local instantPromptEnabled = false
@@ -27,21 +27,51 @@ local fullbrightEnabled = false
 local antiAfkEnabled = false
 
 local infJumpConn = nil
-local xrayParts = {}          -- simpan part & transparency asli
+local xrayParts = {}
 local promptConn = nil
-local fullbrightConn = nil
 local antiAfkConn = nil
 
--- ==================== UI HELPER ====================
+-- ==================== HELPER ====================
+-- Fire ProximityPrompt: coba global executor dulu, fallback aman
+local function firePrompt(prompt)
+    if type(fireproximityprompt) == "function" then
+        pcall(fireproximityprompt, prompt)
+        return true
+    end
+    -- Fallback: PromptButtonHoldBegan (metode, jika tersedia)
+    pcall(function()
+        if prompt.PromptButtonHoldBegan then
+            prompt:PromptButtonHoldBegan()
+        end
+    end)
+    return true
+end
+
+-- ==================== UI: SCROLL + LAYOUT ====================
+-- Dibuat lebih dulu supaya createToggle bisa parent ke scroll.
+local scroll = Instance.new("ScrollingFrame")
+scroll.Size = UDim2.new(0, 310, 0, 360)
+scroll.Position = UDim2.new(0, 20, 0, 45)
+scroll.BackgroundTransparency = 1
+scroll.ScrollBarThickness = 5
+scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+scroll.ZIndex = 10005
+scroll.Parent = container
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 6)
+layout.Parent = scroll
+
+-- ==================== UI: TOGGLE HELPER ====================
 local function createToggle(labelText, initialState, callback)
     local frame = Instance.new("Frame")
-    frame.Size = UDim2.new(0, 310, 0, 34)
+    frame.Size = UDim2.new(1, -10, 0, 34)
     frame.BackgroundTransparency = 1
     frame.ZIndex = 10005
-    frame.Parent = container
+    frame.Parent = scroll
 
     local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(0, 200, 1, 0)
+    label.Size = UDim2.new(1, -50, 1, 0)
     label.Position = UDim2.new(0, 0, 0, 0)
     label.BackgroundTransparency = 1
     label.Text = labelText
@@ -94,56 +124,48 @@ local function createToggle(labelText, initialState, callback)
     switch.MouseButton1Click:Connect(function()
         enabled = not enabled
         applyVisual(enabled)
-        callback(enabled)
+        pcall(callback, enabled)
     end)
 
-    return frame, switch, toggle
+    return frame
 end
 
--- ==================== 1. INFINITE JUMP ====================
--- Meniru "infinitejump / infjump" dari Infinite Yield:
--- setiap kali pemain menekan Space, karakter langsung melompat lagi
--- meskipun sedang di udara.
+-- ==================== FITUR ====================
+-- 1. INFINITE JUMP
 local function setInfJump(state)
     infJumpEnabled = state
-
     if infJumpConn then
         infJumpConn:Disconnect()
         infJumpConn = nil
     end
-
     if not state then return end
 
-    infJumpConn = UserInputService.InputBegan:Connect(function(input)
+    infJumpConn = UserInputService.InputBegan:Connect(function(input, gpe)
+        if gpe then return end
         if not infJumpEnabled then return end
         if input.KeyCode ~= Enum.KeyCode.Space then return end
 
         local char = LocalPlayer.Character
         if not char then return end
         local humanoid = char:FindFirstChildOfClass("Humanoid")
-        if not humanoid then return end
-
-        -- Paksa humanoid masuk state Jumping berulang kali
-        humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        if humanoid then
+            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
     end)
 end
 
--- ==================== 2. X-RAY ====================
--- Meniru "togglexray" dari Infinite Yield:
--- membuat semua BasePart di workspace (kecuali karakter sendiri)
--- menjadi tembus pandang dari sisi client.
+-- 2. X-RAY
 local function setXray(state)
     xrayEnabled = state
-
     if state then
         xrayParts = {}
         for _, part in ipairs(workspace:GetDescendants()) do
             if part:IsA("BasePart") then
-                if part:IsDescendantOf(LocalPlayer.Character) then
-                    -- jangan ubah karakter sendiri
-                elseif part:IsDescendantOf(workspace.Terrain) then
-                    -- terrain diabaikan
-                else
+                local skip = false
+                if LocalPlayer.Character and part:IsDescendantOf(LocalPlayer.Character) then
+                    skip = true
+                end
+                if not skip and not part:IsDescendantOf(workspace.Terrain) then
                     xrayParts[part] = part.LocalTransparencyModifier
                     part.LocalTransparencyModifier = 0.7
                 end
@@ -159,80 +181,32 @@ local function setXray(state)
     end
 end
 
--- ==================== 3. INSTANT PROXIMITY PROMPT ====================
--- Meniru "fireproximityprompts" dari Infinite Yield:
--- memicu semua ProximityPrompt yang ada di workspace secara instan.
--- Jika executor menyediakan fireproximityprompt, dipakai langsung;
--- jika tidak, HoldDuration di-set 0 lalu prompt di-trigger manual.
+-- 3. INSTANT PROXIMITY PROMPT
 local function fireAllPrompts()
     for _, obj in ipairs(workspace:GetDescendants()) do
         if obj:IsA("ProximityPrompt") and obj.Enabled then
-            if fireproximityprompt then
-                pcall(function()
-                    fireproximityprompt(obj)
-                end)
-            else
-                -- Fallback: set HoldDuration 0 lalu picu PromptButtonHoldBegan
-                local oldHold = obj.HoldDuration
-                obj.HoldDuration = 0
-                pcall(function()
-                    obj:PromptButtonHoldBegan()
-                end)
-                task.delay(0.1, function()
-                    if obj and obj.Parent then
-                        obj.HoldDuration = oldHold
-                    end
-                end)
-            end
+            firePrompt(obj)
         end
     end
 end
 
 local function setInstantPrompt(state)
     instantPromptEnabled = state
-
     if promptConn then
         promptConn:Disconnect()
         promptConn = nil
     end
-
     if not state then return end
 
-    -- Saat prompt muncul (pemain mendekat), langsung di-fire
-    promptConn = game:GetService("ProximityPromptService").PromptShown:Connect(function(prompt)
+    promptConn = ProximityPromptService.PromptShown:Connect(function(prompt)
         if not instantPromptEnabled then return end
-        if fireproximityprompt then
-            pcall(function()
-                fireproximityprompt(prompt)
-            end)
-        else
-            local oldHold = prompt.HoldDuration
-            prompt.HoldDuration = 0
-            pcall(function()
-                prompt:PromptButtonHoldBegan()
-            end)
-            task.delay(0.1, function()
-                if prompt and prompt.Parent then
-                    prompt.HoldDuration = oldHold
-                end
-            end)
-        end
+        firePrompt(prompt)
     end)
-
-    -- Juga sediakan tombol manual "Fire All Now"
 end
 
--- ==================== 4. FULLBRIGHT ====================
--- Meniru "fullbright" dari Infinite Yield:
--- mengatur Lighting agar seluruh map terang tanpa bayangan.
+-- 4. FULLBRIGHT
 local function setFullbright(state)
     fullbrightEnabled = state
-
-    if fullbrightConn then
-        fullbrightConn:Disconnect()
-        fullbrightConn = nil
-    end
-
     if state then
         Lighting.Brightness = 2
         Lighting.ClockTime = 12
@@ -240,7 +214,6 @@ local function setFullbright(state)
         Lighting.FogEnd = 1e9
         Lighting.FogStart = 1e9
     else
-        -- Kembalikan ke nilai default Roblox (bukan nilai asli game)
         Lighting.Brightness = 1
         Lighting.GlobalShadows = true
         Lighting.FogEnd = 100000
@@ -248,27 +221,25 @@ local function setFullbright(state)
     end
 end
 
--- ==================== 5. ANTI-AFK ====================
--- Mencegah kick karena AFK dengan simulasi input ringan.
+-- 5. ANTI-AFK
 local function setAntiAfk(state)
     antiAfkEnabled = state
-
     if antiAfkConn then
         antiAfkConn:Disconnect()
         antiAfkConn = nil
     end
-
     if not state then return end
-
     antiAfkConn = LocalPlayer.Idled:Connect(function()
         if not antiAfkEnabled then return end
-        local vu = game:GetService("VirtualUser")
-        vu:CaptureController()
-        vu:ClickButton2(Vector2.new())
+        pcall(function()
+            local vu = game:GetService("VirtualUser")
+            vu:CaptureController()
+            vu:ClickButton2(Vector2.new())
+        end)
     end)
 end
 
--- ==================== SUSUN UI ====================
+-- ==================== UI: TITLE ====================
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(0, 310, 0, 28)
 title.Position = UDim2.new(0, 20, 0, 10)
@@ -284,33 +255,22 @@ local titleCorner = Instance.new("UICorner")
 titleCorner.CornerRadius = UDim.new(0, 6)
 titleCorner.Parent = title
 
--- Scroll frame untuk toggle
-local scroll = Instance.new("ScrollingFrame")
-scroll.Size = UDim2.new(0, 310, 0, 360)
-scroll.Position = UDim2.new(0, 20, 0, 45)
-scroll.BackgroundTransparency = 1
-scroll.ScrollBarThickness = 5
-scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-scroll.ZIndex = 10005
-scroll.Parent = container
+-- ==================== UI: TOGGLES ====================
+createToggle("Infinite Jump", false, setInfJump)
+createToggle("X-Ray", false, setXray)
+createToggle("Instant Proximity Prompt", false, setInstantPrompt)
+createToggle("Fullbright", false, setFullbright)
+createToggle("Anti-AFK", false, setAntiAfk)
 
-local layout = Instance.new("UIListLayout")
-layout.Padding = UDim.new(0, 6)
-layout.Parent = scroll
+-- Update canvas scroll mengikuti layout
+layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    scroll.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y)
+end)
 
-local function addToggle(label, init, callback)
-    return createToggle(label, init, callback)
-end
-
-addToggle("Infinite Jump", false, setInfJump)
-addToggle("X-Ray", false, setXray)
-addToggle("Instant Proximity Prompt", false, setInstantPrompt)
-addToggle("Fullbright", false, setFullbright)
-addToggle("Anti-AFK", false, setAntiAfk)
-
--- Tombol tambahan: Fire All Prompts Now
+-- ==================== UI: TOMBOL FIRE PROMPT ====================
 local fireBtn = Instance.new("TextButton")
 fireBtn.Size = UDim2.new(0, 310, 0, 32)
+fireBtn.Position = UDim2.new(0, 20, 0, 410)
 fireBtn.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
 fireBtn.Text = "Fire Semua ProximityPrompt Sekarang"
 fireBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -318,7 +278,6 @@ fireBtn.Font = Enum.Font.Gotham
 fireBtn.TextSize = 12
 fireBtn.ZIndex = 10005
 fireBtn.Parent = container
-fireBtn.Position = UDim2.new(0, 20, 0, 410)
 
 local fireBtnCorner = Instance.new("UICorner")
 fireBtnCorner.CornerRadius = UDim.new(0, 6)
@@ -333,28 +292,10 @@ fireBtn.MouseButton1Click:Connect(function()
     end
 end)
 
--- Hitung tinggi canvas scroll
-local function updateCanvas()
-    local total = 0
-    for _, child in ipairs(scroll:GetChildren()) do
-        if child:IsA("Frame") then
-            total = total + child.Size.Y.Offset + layout.Padding.Offset
-        end
-    end
-    scroll.CanvasSize = UDim2.new(0, 0, 0, total)
-end
-
-updateCanvas()
-layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-    scroll.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y)
-end)
-
--- ==================== BERSIHKAN SAAT MENU DITUTUP ====================
--- Simpan fungsi cleanup di konteks agar menu utama bisa memanggilnya
+-- ==================== CLEANUP ====================
 ctx.cleanupModTools = function()
     if infJumpConn then infJumpConn:Disconnect() end
     if promptConn then promptConn:Disconnect() end
-    if fullbrightConn then fullbrightConn:Disconnect() end
     if antiAfkConn then antiAfkConn:Disconnect() end
     setXray(false)
     setFullbright(false)
