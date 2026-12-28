@@ -270,16 +270,23 @@ ScriptRibbon.TextSize=11
 ScriptRibbon.ZIndex=10002
 ScriptRibbon.Parent=RibbonFrame
 
-local ContentFrame=Instance.new("Frame")
+-- ContentFrame diubah menjadi ScrollingFrame agar bisa di-scroll jika konten melebihi layar
+local ContentFrame=Instance.new("ScrollingFrame")
 ContentFrame.Size=UDim2.new(1,0,1,-40)
 ContentFrame.Position=UDim2.new(0,0,0,40)
 ContentFrame.BackgroundTransparency=1
+ContentFrame.BorderSizePixel=0
+ContentFrame.ScrollBarThickness=6
+ContentFrame.ScrollBarImageColor3=Color3.fromRGB(100,100,100)
+ContentFrame.CanvasSize=UDim2.new(0,0,0,600)
+ContentFrame.ScrollingDirection=Enum.ScrollingDirection.Y
+ContentFrame.ElasticBehavior=Enum.ElasticBehavior.Never
 ContentFrame.ZIndex=10001
 ContentFrame.Parent=ContentArea
 
 -- Utama Content
 local UtamaContent=Instance.new("Frame")
-UtamaContent.Size=UDim2.new(1,0,1,0)
+UtamaContent.Size=UDim2.new(1,0,0,600)
 UtamaContent.Position=UDim2.new(0,0,0,0)
 UtamaContent.BackgroundTransparency=1
 UtamaContent.Visible=true
@@ -575,7 +582,7 @@ PlayerListLayout.Parent=PlayerListScroll
 
 -- ==================== GENERAL CONTENT (dari file eksternal) ====================
 local GeneralContent=Instance.new("Frame")
-GeneralContent.Size=UDim2.new(1,0,1,0)
+GeneralContent.Size=UDim2.new(1,0,0,600)
 GeneralContent.Position=UDim2.new(0,0,0,0)
 GeneralContent.BackgroundTransparency=1
 GeneralContent.Visible=false
@@ -584,7 +591,7 @@ GeneralContent.Parent=ContentFrame
 
 -- ==================== EXTRA CONTENT (dari file eksternal) ====================
 local ExtraContent=Instance.new("Frame")
-ExtraContent.Size=UDim2.new(1,0,1,0)
+ExtraContent.Size=UDim2.new(1,0,0,600)
 ExtraContent.Position=UDim2.new(0,0,0,0)
 ExtraContent.BackgroundTransparency=1
 ExtraContent.Visible=false
@@ -593,7 +600,7 @@ ExtraContent.Parent=ContentFrame
 
 -- Tween Content
 local TweenContent=Instance.new("Frame")
-TweenContent.Size=UDim2.new(1,0,1,0)
+TweenContent.Size=UDim2.new(1,0,0,600)
 TweenContent.Position=UDim2.new(0,0,0,0)
 TweenContent.BackgroundTransparency=1
 TweenContent.Visible=false
@@ -691,7 +698,7 @@ WaypointListLayout.Parent=WaypointListScroll
 
 -- Script Content
 local ScriptContent=Instance.new("Frame")
-ScriptContent.Size=UDim2.new(1,0,1,0)
+ScriptContent.Size=UDim2.new(1,0,0,600)
 ScriptContent.Position=UDim2.new(0,0,0,0)
 ScriptContent.BackgroundTransparency=1
 ScriptContent.Visible=false
@@ -1872,6 +1879,9 @@ end
 
 -- ==================== FUNGSI RIBBON SWITCHING ====================
 local function switchRibbon(ribbonName)
+    -- Reset posisi scroll ke atas saat ganti ribbon
+    ContentFrame.CanvasPosition=Vector2.new(0,0)
+
     UtamaContent.Visible=false
     GeneralContent.Visible=false
     ExtraContent.Visible=false
