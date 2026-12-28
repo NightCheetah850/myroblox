@@ -23,8 +23,10 @@ if not ctx then
 end
 
 local container = ctx.content
-if not container then
-    error("ctx.content nil! Frame GeneralContent tidak ditemukan di konteks.")
+if not container or not container.Parent then
+    -- Container sudah dihancurkan / orphan (sisa eksekusi lama).
+    -- Jangan bikin UI di sini karena tidak akan dirender.
+    return
 end
 
 local LocalPlayer = ctx.localPlayer
@@ -38,9 +40,6 @@ local Lighting = game:GetService("Lighting")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 
 -- ==================== CLEANUP SEBELUM RELOAD ====================
--- Karena menu utama sekarang selalu menjalankan ulang modtools.lua
--- setiap kali ribbon General diklik, kita harus memutus koneksi lama
--- dulu supaya tidak terjadi callback ganda / memory leak.
 if ctx.cleanupModTools then
     pcall(ctx.cleanupModTools)
 end
@@ -160,8 +159,6 @@ end
 
 -- ==================== FITUR ====================
 -- 1. INFINITE JUMP
--- Memakai JumpRequest bila tersedia; fallback ke InputBegan tanpa
--- pemeriksaan gpe (Space dianggap gameProcessed di sebagian konteks).
 local function setInfJump(state)
     infJumpEnabled = state
     if infJumpConn then
@@ -300,8 +297,6 @@ createToggle("Instant Proximity Prompt", false, setInstantPrompt)
 createToggle("Fullbright", false, setFullbright)
 createToggle("Anti-AFK", false, setAntiAfk)
 
--- Hitung canvas size manual (tidak memakai AbsoluteContentSize yang
--- bisa error di beberapa executor).
 local function recomputeCanvas()
     local total = 0
     for _, child in ipairs(scroll:GetChildren()) do
