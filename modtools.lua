@@ -2,21 +2,45 @@
 -- Fitur: Infinite Jump, Xray, Instant Proximity Prompt, Fullbright, Anti-AFK
 -- Di-load oleh menu utama via _G.MilkyGeneralRibbon
 
-local ctx = _G.MilkyGeneralRibbon
+-- ==================== AMBIL KONTEKS ====================
+-- Coba getgenv() lalu _G; kalau dua-duanya tidak ada, error.
+local shared = nil
+if type(getgenv) == "function" then
+    local ok, env = pcall(getgenv)
+    if ok and type(env) == "table" then
+        shared = env
+    end
+end
+if not shared and type(_G) == "table" then
+    shared = _G
+end
+
+local ctx = shared and shared.MilkyGeneralRibbon
+if not ctx then
+    ctx = _G and _G.MilkyGeneralRibbon
+end
 if not ctx then
     error("Konteks MilkyGeneralRibbon tidak ditemukan. Jalankan menu utama dulu.")
 end
 
 local container = ctx.content
+if not container then
+    error("ctx.content nil! Frame GeneralContent tidak ditemukan di konteks.")
+end
+
 local LocalPlayer = ctx.localPlayer
+if not LocalPlayer then
+    LocalPlayer = game:GetService("Players").LocalPlayer
+end
+
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 
--- Bersihkan isi container lama (jika ribbon di-reload)
+-- Bersihkan isi container lama
 for _, c in ipairs(container:GetChildren()) do
-    c:Destroy()
+    pcall(function() c:Destroy() end)
 end
 
 -- ==================== STATE ====================
@@ -27,19 +51,16 @@ local fullbrightEnabled = false
 local antiAfkEnabled = false
 
 local infJumpConn = nil
-local infJumpCharConn = nil
 local xrayParts = {}
 local promptConn = nil
 local antiAfkConn = nil
 
 -- ==================== HELPER ====================
--- Fire ProximityPrompt: coba global executor dulu, fallback aman
 local function firePrompt(prompt)
     if type(fireproximityprompt) == "function" then
         pcall(fireproximityprompt, prompt)
         return true
     end
-    -- Fallback: PromptButtonHoldBegan (metode, jika tersedia)
     pcall(function()
         if prompt.PromptButtonHoldBegan then
             prompt:PromptButtonHoldBegan()
@@ -132,25 +153,17 @@ end
 
 -- ==================== FITUR ====================
 -- 1. INFINITE JUMP
--- Memakai UserInputService.JumpRequest: event ini terpicu setiap kali
--- pemain meminta lompat (di darat maupun di udara). Dengan memaksa
--- humanoid:ChangeState(Jumping), karakter melompat lagi meskipun belum
--- menyentuh tanah — persis perilaku Infinite Yield.
+-- Memakai JumpRequest bila tersedia; fallback ke InputBegan tanpa
+-- pemeriksaan gpe (yang dulu membuat Space tidak pernah memicu).
 local function setInfJump(state)
     infJumpEnabled = state
-
     if infJumpConn then
         infJumpConn:Disconnect()
         infJumpConn = nil
     end
-    if infJumpCharConn then
-        infJumpCharConn:Disconnect()
-        infJumpCharConn = nil
-    end
-
     if not state then return end
 
-    local function onJumpRequest()
+    local function tryJump()
         local char = LocalPlayer.Character
         if not char then return end
         local humanoid = char:FindFirstChildOfClass("Humanoid")
@@ -159,13 +172,16 @@ local function setInfJump(state)
         end
     end
 
-    infJumpConn = UserInputService.JumpRequest:Connect(onJumpRequest)
-
-    -- Humanoid diambil fresh di onJumpRequest, tapi koneksi ini berguna
-    -- untuk memastikan tidak ada state basi setelah respawn.
-    infJumpCharConn = LocalPlayer.CharacterAdded:Connect(function()
-        -- no-op; referensi diambil per panggilan JumpRequest
-    end)
+    if UserInputService.JumpRequest then
+        infJumpConn = UserInputService.JumpRequest:Connect(tryJump)
+    else
+        -- Fallback: tanpa cek gpe (Space dianggap gameProcessed)
+        infJumpConn = UserInputService.InputBegan:Connect(function(input)
+            if input.KeyCode == Enum.KeyCode.Space then
+                tryJump()
+            end
+        end)
+    end
 end
 
 -- 2. X-RAY
@@ -212,10 +228,12 @@ local function setInstantPrompt(state)
     end
     if not state then return end
 
-    promptConn = ProximityPromptService.PromptShown:Connect(function(prompt)
-        if not instantPromptEnabled then return end
-        firePrompt(prompt)
-    end)
+    if ProximityPromptService and ProximityPromptService.PromptShown then
+        promptConn = ProximityPromptService.PromptShown:Connect(function(prompt)
+            if not instantPromptEnabled then return end
+            firePrompt(prompt)
+        end)
+    end
 end
 
 -- 4. FULLBRIGHT
@@ -276,10 +294,18 @@ createToggle("Instant Proximity Prompt", false, setInstantPrompt)
 createToggle("Fullbright", false, setFullbright)
 createToggle("Anti-AFK", false, setAntiAfk)
 
--- Update canvas scroll mengikuti layout
-layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-    scroll.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y)
-end)
+-- Hitung canvas size manual (tidak memakai AbsoluteContentSize yang
+-- bisa error di beberapa executor).
+local function recomputeCanvas()
+    local total = 0
+    for _, child in ipairs(scroll:GetChildren()) do
+        if child:IsA("Frame") then
+            total = total + child.Size.Y.Offset + layout.Padding.Offset
+        end
+    end
+    scroll.CanvasSize = UDim2.new(0, 0, 0, total)
+end
+recomputeCanvas()
 
 -- ==================== UI: TOMBOL FIRE PROMPT ====================
 local fireBtn = Instance.new("TextButton")
@@ -308,10 +334,9 @@ end)
 
 -- ==================== CLEANUP ====================
 ctx.cleanupModTools = function()
-    if infJumpConn then infJumpConn:Disconnect() end
-    if infJumpCharConn then infJumpCharConn:Disconnect() end
-    if promptConn then promptConn:Disconnect() end
-    if antiAfkConn then antiAfkConn:Disconnect() end
+    if infJumpConn then infJumpConn:Disconnect(); infJumpConn = nil end
+    if promptConn then promptConn:Disconnect(); promptConn = nil end
+    if antiAfkConn then antiAfkConn:Disconnect(); antiAfkConn = nil end
     setXray(false)
     setFullbright(false)
 end
