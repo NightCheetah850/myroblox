@@ -1,6 +1,7 @@
 -- jangan sesekali menambahkan komentar di kode ini
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local AssetService = game:GetService("AssetService")
 local LocalPlayer = Players.LocalPlayer
 
 local currentSound = nil
@@ -14,17 +15,15 @@ local function httpGet(url)
                 Method = "GET",
                 Headers = {
                     ["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                    ["Accept"] = "application/json, text/plain, */*",
-                    ["Accept-Language"] = "en-US,en;q=0.9"
+                    ["Accept"] = "application/json, text/plain, */*"
                 }
             })
             if type(response) == "table" then
                 return response.Body or response.body or response
             end
             return response
-        else
-            return HttpService:GetAsync(url)
         end
+        return HttpService:GetAsync(url)
     end)
     if ok and type(res) == "string" then
         return res
@@ -36,8 +35,8 @@ local function safeJsonDecode(raw)
     if type(raw) ~= "string" then
         return nil
     end
-    local firstChar = string.sub(raw, 1, 1)
-    if firstChar ~= "{" and firstChar ~= "[" then
+    local first = string.sub(raw, 1, 1)
+    if first ~= "{" and first ~= "[" then
         return nil
     end
     local ok, decoded = pcall(function()
@@ -49,85 +48,102 @@ local function safeJsonDecode(raw)
     return nil
 end
 
-local function fetchFromCatalog(query, limit)
-    local keyword = HttpService:UrlEncode(query or "music")
-    local url = "https://catalog.roblox.com/v1/search/items/details?Category=Audio&Limit=" .. tostring(limit) .. "&Keyword=" .. keyword
+local function searchViaAssetService(keyword, maxResults)
+    local params = Instance.new("AudioSearchParams")
+    params.SearchKeyword = keyword
+    params.AudioSubType = Enum.AudioSubType.Music
+    params.MaxPageSize = maxResults or 2
+    local ok, result = pcall(function()
+        return AssetService:SearchAudioAsync(params)
+    end)
+    if not ok or not result then
+        return {}
+    end
+    local songs = {}
+    local items = result:GetCurrentPage()
+    for i = 1, math.min(#items, maxResults or 2) do
+        local item = items[i]
+        if item.Id then
+            table.insert(songs, {
+                id = tostring(item.Id),
+                name = item.Title or "Unknown",
+                artist = item.Artist or "Unknown"
+            })
+        end
+    end
+    return songs
+end
+
+local function searchViaRblxdb(keyword, limit)
+    local encoded = HttpService:UrlEncode(keyword)
+    local url = string.format("https://rblxdb.com/api/v1/songs?q=%s&working=true&limit=%d", encoded, limit)
     local raw = httpGet(url)
     if not raw then
         return {}
     end
     local data = safeJsonDecode(raw)
-    if not data or not data.data then
+    if not data or not data.songs then
         return {}
     end
     local results = {}
-    for _, item in ipairs(data.data) do
-        if item.id then
+    for i = 1, math.min(limit, #data.songs) do
+        local s = data.songs[i]
+        if s.id and s.isWorking ~= false then
             table.insert(results, {
-                id = item.id,
-                name = item.name or "Unknown",
-                artist = item.creatorName or "Unknown"
+                id = tostring(s.id),
+                name = s.name or "Unknown",
+                artist = s.artist or "Unknown"
             })
         end
     end
     return results
 end
 
-local function searchSongs(query, limit)
-    local encoded = HttpService:UrlEncode(query)
-    local url = string.format("https://rblxdb.com/api/v1/songs?q=%s&limit=%d", encoded, limit)
-    local raw = httpGet(url)
-    if raw then
-        local data = safeJsonDecode(raw)
-        if data and data.songs and #data.songs > 0 then
-            local results = {}
-            for i = 1, math.min(limit, #data.songs) do
-                local s = data.songs[i]
-                table.insert(results, {
-                    id = s.id,
-                    name = s.name or "Unknown",
-                    artist = s.artist or "Unknown"
-                })
-            end
-            return results
-        end
+local function searchSongs(keyword, limit)
+    local results = searchViaAssetService(keyword, limit)
+    if #results > 0 then
+        return results
     end
-    return fetchFromCatalog(query, limit)
+    return searchViaRblxdb(keyword, limit)
 end
 
 local function getPopularSongs(limit)
-    local url = "https://rblxdb.com/api/v1/songs?limit=50"
+    local results = searchViaAssetService("music", limit)
+    if #results > 0 then
+        return results
+    end
+    local url = "https://rblxdb.com/api/v1/songs?working=true&limit=50"
     local raw = httpGet(url)
     if raw then
         local data = safeJsonDecode(raw)
-        if data and data.songs and #data.songs > 0 then
-            local songs = data.songs
-            table.sort(songs, function(a, b)
-                return (a.upVotes or 0) > (b.upVotes or 0)
+        if data and data.songs then
+            local working = {}
+            for _, s in ipairs(data.songs) do
+                if s.isWorking ~= false and s.id then
+                    table.insert(working, {
+                        id = tostring(s.id),
+                        name = s.name or "Unknown",
+                        artist = s.artist or "Unknown",
+                        upVotes = s.upVotes or 0
+                    })
+                end
+            end
+            table.sort(working, function(a, b)
+                return a.upVotes > b.upVotes
             end)
             local popular = {}
-            for i = 1, math.min(limit, #songs) do
-                local s = songs[i]
-                popular[i] = {
-                    id = s.id,
-                    name = s.name or "Unknown",
-                    artist = s.artist or "Unknown"
-                }
+            for i = 1, math.min(limit, #working) do
+                popular[i] = working[i]
             end
-            return popular
+            if #popular > 0 then
+                return popular
+            end
         end
     end
-    local fallback = fetchFromCatalog("music", limit)
-    if #fallback == 0 then
-        return {
-            {id = 1837879082, name = "Music 1", artist = "Roblox"},
-            {id = 1841647330, name = "Music 2", artist = "Roblox"},
-            {id = 1846322677, name = "Music 3", artist = "Roblox"},
-            {id = 1836318964, name = "Music 4", artist = "Roblox"},
-            {id = 1839673136, name = "Music 5", artist = "Roblox"}
-        }
-    end
-    return fallback
+    return {
+        {id = "1837879082", name = "Music Track 1", artist = "Roblox"},
+        {id = "1839673136", name = "Music Track 2", artist = "Roblox"}
+    }
 end
 
 local HISTORY_FILE = "soundid_history.json"
@@ -165,7 +181,13 @@ local function playSong(song)
     s.SoundId = "rbxassetid://" .. tostring(song.id)
     s.Volume = 1
     s.Parent = workspace
-    s:Play()
+    local ok, err = pcall(function()
+        s:Play()
+    end)
+    if not ok then
+        s:Destroy()
+        return
+    end
     currentSound = s
 end
 
@@ -174,13 +196,13 @@ local function addToHistory(song)
         return
     end
     for i, v in ipairs(history) do
-        if v.id == song.id then
+        if tostring(v.id) == tostring(song.id) then
             table.remove(history, i)
             break
         end
     end
     table.insert(history, 1, {
-        id = song.id,
+        id = tostring(song.id),
         name = song.name or "?",
         artist = song.artist or "?"
     })
@@ -436,22 +458,24 @@ local function showHistory()
     HistoryFrame.Visible = not HistoryFrame.Visible
 end
 
-local searchCounter = 0
+local searchGeneration = 0
 
 SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
-    searchCounter = searchCounter + 1
-    local myId = searchCounter
+    searchGeneration = searchGeneration + 1
+    local gen = searchGeneration
     local query = SearchBox.Text
+
     if #query < 2 then
         DropdownFrame.Visible = false
         return
     end
-    task.delay(0.35, function()
-        if searchCounter ~= myId then
+
+    task.delay(0.18, function()
+        if searchGeneration ~= gen then
             return
         end
         local songs = searchSongs(query, 2)
-        if searchCounter ~= myId then
+        if searchGeneration ~= gen then
             return
         end
         showSearchResults(songs)
