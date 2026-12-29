@@ -13,11 +13,52 @@ _G.MilkyGeneralRibbonLoaded=false
 _G.MilkyExtraRibbonLoaded=false
 
 -- Bersihkan ScreenGui Milky yang tersisa dari eksekusi sebelumnya
--- (mencegah konflik saat destroy lalu re-execute di sesi yang sama)
 for _,gui in ipairs(CoreGui:GetChildren()) do
     if gui:IsA("ScreenGui") and gui.Name:find("MilkyFloatingMenu_") then
         pcall(function() gui:Destroy() end)
     end
+end
+
+-- ==================== HELPER: RESPONSIVE SIZE & SCROLLABLE CANVAS ====================
+local function computeWindowSize()
+    local cam=workspace.CurrentCamera
+    local viewport=(cam and cam.ViewportSize) or Vector2.new(1920,1080)
+    local w=math.min(350,math.max(280,viewport.X-20))
+    local h=math.min(450,math.max(220,viewport.Y-20))
+    return UDim2.new(0,w,0,h)
+end
+
+local function computeCanvasHeight(scrollingFrame)
+    local maxY=0
+    for _,child in ipairs(scrollingFrame:GetChildren()) do
+        if child:IsA("GuiObject") then
+            local bottom=child.Position.Y.Offset+child.Size.Y.Offset
+            if bottom>maxY then maxY=bottom end
+        end
+    end
+    return maxY+20
+end
+
+local function setupAutoCanvas(scrollingFrame)
+    local function recompute()
+        scrollingFrame.CanvasSize=UDim2.new(0,0,0,computeCanvasHeight(scrollingFrame))
+    end
+    scrollingFrame.ChildAdded:Connect(recompute)
+    scrollingFrame.ChildRemoved:Connect(recompute)
+    recompute()
+end
+
+local function makeScrollableContent()
+    local sf=Instance.new("ScrollingFrame")
+    sf.Size=UDim2.new(1,0,1,0)
+    sf.Position=UDim2.new(0,0,0,0)
+    sf.BackgroundTransparency=1
+    sf.BorderSizePixel=0
+    sf.ScrollBarThickness=4
+    sf.ScrollBarImageColor3=Color3.fromRGB(100,100,100)
+    sf.CanvasSize=UDim2.new(0,0,0,0)
+    sf.ZIndex=10001
+    return sf
 end
 
 -- Main GUI dengan ZIndex tinggi agar tampil di atas UI lain
@@ -30,7 +71,7 @@ ScreenGui.DisplayOrder=9999
 
 -- ==================== WINDOWS-LIKE MAIN WINDOW ====================
 local MainWindow=Instance.new("Frame")
-MainWindow.Size=UDim2.new(0,350,0,450)
+MainWindow.Size=computeWindowSize()
 MainWindow.Position=UDim2.new(0.1,0,0.1,0)
 MainWindow.BackgroundColor3=Color3.fromRGB(45,45,45)
 MainWindow.BorderSizePixel=1
@@ -289,13 +330,9 @@ ContentFrame.BackgroundTransparency=1
 ContentFrame.ZIndex=10001
 ContentFrame.Parent=ContentArea
 
--- Utama Content
-local UtamaContent=Instance.new("Frame")
-UtamaContent.Size=UDim2.new(1,0,1,0)
-UtamaContent.Position=UDim2.new(0,0,0,0)
-UtamaContent.BackgroundTransparency=1
+-- Utama Content (scrollable)
+local UtamaContent=makeScrollableContent()
 UtamaContent.Visible=true
-UtamaContent.ZIndex=10001
 UtamaContent.Parent=ContentFrame
 
 -- Fly Switch
@@ -585,31 +622,23 @@ local PlayerListLayout=Instance.new("UIListLayout")
 PlayerListLayout.Padding=UDim.new(0,5)
 PlayerListLayout.Parent=PlayerListScroll
 
+setupAutoCanvas(UtamaContent)
+
 -- ==================== GENERAL CONTENT (dari file eksternal) ====================
-local GeneralContent=Instance.new("Frame")
-GeneralContent.Size=UDim2.new(1,0,1,0)
-GeneralContent.Position=UDim2.new(0,0,0,0)
-GeneralContent.BackgroundTransparency=1
+local GeneralContent=makeScrollableContent()
 GeneralContent.Visible=false
-GeneralContent.ZIndex=10001
 GeneralContent.Parent=ContentFrame
+setupAutoCanvas(GeneralContent)
 
 -- ==================== EXTRA CONTENT (dari file eksternal) ====================
-local ExtraContent=Instance.new("Frame")
-ExtraContent.Size=UDim2.new(1,0,1,0)
-ExtraContent.Position=UDim2.new(0,0,0,0)
-ExtraContent.BackgroundTransparency=1
+local ExtraContent=makeScrollableContent()
 ExtraContent.Visible=false
-ExtraContent.ZIndex=10001
 ExtraContent.Parent=ContentFrame
+setupAutoCanvas(ExtraContent)
 
--- Tween Content
-local TweenContent=Instance.new("Frame")
-TweenContent.Size=UDim2.new(1,0,1,0)
-TweenContent.Position=UDim2.new(0,0,0,0)
-TweenContent.BackgroundTransparency=1
+-- Tween Content (scrollable)
+local TweenContent=makeScrollableContent()
 TweenContent.Visible=false
-TweenContent.ZIndex=10001
 TweenContent.Parent=ContentFrame
 
 local WaypointFrame=Instance.new("Frame")
@@ -701,13 +730,11 @@ local WaypointListLayout=Instance.new("UIListLayout")
 WaypointListLayout.Padding=UDim.new(0,5)
 WaypointListLayout.Parent=WaypointListScroll
 
--- Script Content
-local ScriptContent=Instance.new("Frame")
-ScriptContent.Size=UDim2.new(1,0,1,0)
-ScriptContent.Position=UDim2.new(0,0,0,0)
-ScriptContent.BackgroundTransparency=1
+setupAutoCanvas(TweenContent)
+
+-- Script Content (scrollable)
+local ScriptContent=makeScrollableContent()
 ScriptContent.Visible=false
-ScriptContent.ZIndex=10001
 ScriptContent.Parent=ContentFrame
 
 local GameInfoFrame=Instance.new("Frame")
@@ -914,6 +941,8 @@ local ScriptListLayout=Instance.new("UIListLayout")
 ScriptListLayout.Padding=UDim.new(0,5)
 ScriptListLayout.Parent=ScriptListScroll
 
+setupAutoCanvas(ScriptContent)
+
 -- Tombol untuk naik/turun (mobile)
 local UpButton=Instance.new("TextButton")
 UpButton.Size=UDim2.new(0,60,0,60)
@@ -961,6 +990,8 @@ local flyConnection
 local isNoclipping=false
 local noclipConnection=nil
 local savedCanCollide={}
+
+local isMinimized=false
 
 local upButtonPressed=false
 local downButtonPressed=false
@@ -1022,8 +1053,6 @@ _G.MilkyExtraRibbon = {
 local GENERAL_RIBBON_URL = "https://raw.githubusercontent.com/NightCheetah850/myroblox/refs/heads/main/modtools.lua"
 local EXTRA_RIBBON_URL = "https://raw.githubusercontent.com/NightCheetah850/myroblox/refs/heads/main/extra.lua"
 
--- Cache kode hasil fetch; fetch cukup sekali per URL.
--- Setiap tab diklik, isi container selalu di-rebuild.
 local ribbonCodeCache = {}
 
 local function showExternalError(container, msg)
@@ -1046,7 +1075,6 @@ local function showExternalError(container, msg)
 end
 
 local function loadExternalRibbon(url, container, chunkName)
-    -- Jangan bikin UI kalau container sudah mati / orphan
     if not container or not container.Parent then
         return
     end
@@ -1815,10 +1843,12 @@ end
 
 -- ==================== FUNGSI WINDOW CONTROLS ====================
 local function minimizeWindow()
+    isMinimized=true
+    local w=computeWindowSize().X.Offset
     TweenService:Create(
         MainWindow,
         TweenInfo.new(0.3,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
-        {Size=UDim2.new(0,350,0,30)}
+        {Size=UDim2.new(0,w,0,30)}
     ):Play()
 
     ContentArea.Visible=false
@@ -1826,10 +1856,11 @@ local function minimizeWindow()
 end
 
 local function restoreWindow()
+    isMinimized=false
     TweenService:Create(
         MainWindow,
         TweenInfo.new(0.3,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
-        {Size=UDim2.new(0,350,0,450)}
+        {Size=computeWindowSize()}
     ):Play()
 
     ContentArea.Visible=true
@@ -1867,7 +1898,6 @@ local function destroyScript()
     cleanUpHead()
     cleanUpBrightness()
 
-    -- Panggil cleanup eksternal jika ada
     if _G.MilkyGeneralRibbon and _G.MilkyGeneralRibbon.cleanupModTools then
         pcall(_G.MilkyGeneralRibbon.cleanupModTools)
     end
@@ -1875,7 +1905,6 @@ local function destroyScript()
         pcall(_G.MilkyExtraRibbon.cleanupExtra)
     end
 
-    -- Hapus referensi konteks global supaya eksekusi ulang bersih
     _G.MilkyGeneralRibbon=nil
     _G.MilkyExtraRibbon=nil
 
@@ -1957,10 +1986,6 @@ local function toggleFly()
     if isFlying then
         cleanUpFly()
     else
-        if isNoclipping then
-            cleanUpNoclip()
-        end
-
         if headingPlayer then
             cleanUpHead()
             updatePlayerList()
@@ -2044,10 +2069,6 @@ local function toggleNoclip()
     if isNoclipping then
         cleanUpNoclip()
     else
-        if isFlying then
-            cleanUpFly()
-        end
-
         if headingPlayer then
             cleanUpHead()
             updatePlayerList()
@@ -2599,6 +2620,15 @@ UniversalFilter.MouseLeave:Connect(function()
         {BackgroundColor3=activeFilters.universal and Color3.fromRGB(140,0,255) or Color3.fromRGB(120,0,215)}
     ):Play()
 end)
+
+-- ==================== VIEWPORT RESIZE LISTENER ====================
+if workspace.CurrentCamera then
+    workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+        if not isMinimized then
+            MainWindow.Size=computeWindowSize()
+        end
+    end)
+end
 
 game:GetService("StarterGui"):SetCore("SendNotification",{
     Title="Milky Windows Menu Loaded",
