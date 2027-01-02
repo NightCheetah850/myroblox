@@ -1,4 +1,3 @@
--- Floating Menu Milky dengan Kontrol Tombol untuk Mobile dan Daftar Pemain
 local UserInputService=game:GetService("UserInputService")
 local TweenService=game:GetService("TweenService")
 local Players=game:GetService("Players")
@@ -8,25 +7,21 @@ local HttpService=game:GetService("HttpService")
 local CoreGui=game:GetService("CoreGui")
 local Lighting=game:GetService("Lighting")
 
--- Reset flag load ribbon eksternal setiap kali script dijalankan ulang
 _G.MilkyGeneralRibbonLoaded=false
 _G.MilkyExtraRibbonLoaded=false
 
--- Bersihkan ScreenGui Milky yang tersisa dari eksekusi sebelumnya
 for _,gui in ipairs(CoreGui:GetChildren()) do
     if gui:IsA("ScreenGui") and gui.Name:find("MilkyFloatingMenu_") then
         pcall(function() gui:Destroy() end)
     end
 end
 
--- Stop any previous remote loop from earlier execution
 if _G.MilkyRemoteRunning then
     _G.MilkyRemoteRunning=false
     task.wait(0.2)
 end
 _G.MilkyRemoteRunning=false
 
--- ==================== HELPER: RESPONSIVE SIZE & SCROLLABLE CANVAS ====================
 local function computeWindowSize()
     local cam=workspace.CurrentCamera
     local viewport=(cam and cam.ViewportSize) or Vector2.new(1920,1080)
@@ -68,7 +63,6 @@ local function makeScrollableContent()
     return sf
 end
 
--- Main GUI dengan ZIndex tinggi agar tampil di atas UI lain
 local ScreenGui=Instance.new("ScreenGui")
 ScreenGui.Name="MilkyFloatingMenu_"..HttpService:GenerateGUID(false):sub(1,8)
 ScreenGui.Parent=CoreGui
@@ -76,7 +70,6 @@ ScreenGui.ZIndexBehavior=Enum.ZIndexBehavior.Global
 ScreenGui.ResetOnSpawn=false
 ScreenGui.DisplayOrder=9999
 
--- ==================== WINDOWS-LIKE MAIN WINDOW ====================
 local MainWindow=Instance.new("Frame")
 MainWindow.Size=computeWindowSize()
 MainWindow.Position=UDim2.new(0.1,0,0.1,0)
@@ -169,7 +162,6 @@ local CloseCorner=Instance.new("UICorner")
 CloseCorner.CornerRadius=UDim.new(0,3)
 CloseCorner.Parent=CloseButton
 
--- ==================== POPUP KONFIRMASI ====================
 local ConfirmPopup=Instance.new("Frame")
 ConfirmPopup.Size=UDim2.new(0,300,0,150)
 ConfirmPopup.Position=UDim2.new(0.5,-150,0.5,-75)
@@ -254,7 +246,6 @@ local ConfirmNoCorner=Instance.new("UICorner")
 ConfirmNoCorner.CornerRadius=UDim.new(0,6)
 ConfirmNoCorner.Parent=ConfirmNoButton
 
--- ==================== MAIN CONTENT AREA ====================
 local ContentArea=Instance.new("Frame")
 ContentArea.Size=UDim2.new(1,0,1,-30)
 ContentArea.Position=UDim2.new(0,0,0,30)
@@ -262,7 +253,6 @@ ContentArea.BackgroundTransparency=1
 ContentArea.ZIndex=10001
 ContentArea.Parent=MainWindow
 
--- Ribbon Navigation (5 ribbon: Utama, General, Extra, Tween, Script)
 local RibbonFrame=Instance.new("Frame")
 RibbonFrame.Size=UDim2.new(1,0,0,40)
 RibbonFrame.Position=UDim2.new(0,0,0,0)
@@ -337,12 +327,10 @@ ContentFrame.BackgroundTransparency=1
 ContentFrame.ZIndex=10001
 ContentFrame.Parent=ContentArea
 
--- Utama Content (scrollable)
 local UtamaContent=makeScrollableContent()
 UtamaContent.Visible=true
 UtamaContent.Parent=ContentFrame
 
--- Fly Switch
 local FlyFrame=Instance.new("Frame")
 FlyFrame.Size=UDim2.new(0,310,0,30)
 FlyFrame.Position=UDim2.new(0,20,0,60)
@@ -385,7 +373,6 @@ local FlyToggleCorner=Instance.new("UICorner")
 FlyToggleCorner.CornerRadius=UDim.new(0,10)
 FlyToggleCorner.Parent=FlyToggle
 
--- Fly Speed Slider (120-700)
 local FlySpeedFrame=Instance.new("Frame")
 FlySpeedFrame.Size=UDim2.new(0,310,0,30)
 FlySpeedFrame.Position=UDim2.new(0,20,0,100)
@@ -452,7 +439,6 @@ FlySpeedValueLabel.TextSize=12
 FlySpeedValueLabel.ZIndex=10002
 FlySpeedValueLabel.Parent=FlySpeedFrame
 
--- Noclip Switch
 local NoclipFrame=Instance.new("Frame")
 NoclipFrame.Size=UDim2.new(0,310,0,30)
 NoclipFrame.Position=UDim2.new(0,20,0,140)
@@ -495,7 +481,6 @@ local NoclipToggleCorner=Instance.new("UICorner")
 NoclipToggleCorner.CornerRadius=UDim.new(0,10)
 NoclipToggleCorner.Parent=NoclipToggle
 
--- Brightness Switch
 local BrightnessFrame=Instance.new("Frame")
 BrightnessFrame.Size=UDim2.new(0,310,0,30)
 BrightnessFrame.Position=UDim2.new(0,20,0,180)
@@ -538,7 +523,6 @@ local BrightnessToggleCorner=Instance.new("UICorner")
 BrightnessToggleCorner.CornerRadius=UDim.new(0,10)
 BrightnessToggleCorner.Parent=BrightnessToggle
 
--- WalkSpeed Input
 local WalkSpeedFrame=Instance.new("Frame")
 WalkSpeedFrame.Size=UDim2.new(0,310,0,30)
 WalkSpeedFrame.Position=UDim2.new(0,20,0,220)
@@ -589,7 +573,6 @@ local SetWalkSpeedCorner=Instance.new("UICorner")
 SetWalkSpeedCorner.CornerRadius=UDim.new(0,6)
 SetWalkSpeedCorner.Parent=SetWalkSpeedButton
 
--- Daftar Pemain
 local PlayerListFrame=Instance.new("Frame")
 PlayerListFrame.Size=UDim2.new(0,310,0,110)
 PlayerListFrame.Position=UDim2.new(0,20,0,260)
@@ -631,18 +614,15 @@ PlayerListLayout.Parent=PlayerListScroll
 
 setupAutoCanvas(UtamaContent)
 
--- ==================== GENERAL CONTENT (dari file eksternal) ====================
 local GeneralContent=makeScrollableContent()
 GeneralContent.Visible=false
 GeneralContent.Parent=ContentFrame
 setupAutoCanvas(GeneralContent)
 
--- ==================== EXTRA CONTENT - REMOTE ====================
 local ExtraContent=makeScrollableContent()
 ExtraContent.Visible=false
 ExtraContent.Parent=ContentFrame
 
--- Tombol SimpleSpy (di atas placeholder, menggunakan SimpleSpy V3 Infinite Yield)
 local SimpleSpyButton=Instance.new("TextButton")
 SimpleSpyButton.Size=UDim2.new(0,310,0,30)
 SimpleSpyButton.Position=UDim2.new(0,20,0,10)
@@ -670,7 +650,6 @@ SimpleSpyButton.MouseLeave:Connect(function()
     TweenService:Create(SimpleSpyButton,TweenInfo.new(0.2,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{BackgroundColor3=Color3.fromRGB(120,0,215)}):Play()
 end)
 
--- Remote Code Frame (kode + tombol RUN/STOP disampingnya)
 local RemoteCodeFrame=Instance.new("Frame")
 RemoteCodeFrame.Size=UDim2.new(0,310,0,150)
 RemoteCodeFrame.Position=UDim2.new(0,20,0,50)
@@ -733,7 +712,6 @@ local RunButtonCorner=Instance.new("UICorner")
 RunButtonCorner.CornerRadius=UDim.new(0,4)
 RunButtonCorner.Parent=RunButton
 
--- Interval Frame (placeholder kecil untuk angka ms)
 local IntervalFrame=Instance.new("Frame")
 IntervalFrame.Size=UDim2.new(0,310,0,30)
 IntervalFrame.Position=UDim2.new(0,20,0,210)
@@ -783,7 +761,6 @@ IntervalHint.Parent=IntervalFrame
 
 setupAutoCanvas(ExtraContent)
 
--- ==================== REMOTE LOOP LOGIC ====================
 local remoteRunning=false
 local remoteInterval=500
 local remoteFunction=nil
@@ -886,7 +863,6 @@ RunButton.MouseLeave:Connect(function()
     end
 end)
 
--- ==================== TWEEN CONTENT (scrollable) ====================
 local TweenContent=makeScrollableContent()
 TweenContent.Visible=false
 TweenContent.Parent=ContentFrame
@@ -982,7 +958,6 @@ WaypointListLayout.Parent=WaypointListScroll
 
 setupAutoCanvas(TweenContent)
 
--- ==================== SCRIPT CONTENT (scrollable) ====================
 local ScriptContent=makeScrollableContent()
 ScriptContent.Visible=false
 ScriptContent.Parent=ContentFrame
@@ -1193,7 +1168,6 @@ ScriptListLayout.Parent=ScriptListScroll
 
 setupAutoCanvas(ScriptContent)
 
--- Tombol untuk naik/turun (mobile)
 local UpButton=Instance.new("TextButton")
 UpButton.Size=UDim2.new(0,60,0,60)
 UpButton.Position=UDim2.new(1,-150,1,-180)
@@ -1228,7 +1202,6 @@ local DownButtonCorner=Instance.new("UICorner")
 DownButtonCorner.CornerRadius=UDim.new(1,0)
 DownButtonCorner.Parent=DownButton
 
--- ==================== VARIABEL GLOBAL ====================
 local dragging=false
 local dragInput,dragStart,startPos
 
@@ -1268,83 +1241,65 @@ local originalAmbient=Lighting.Ambient
 local originalOutdoorAmbient=Lighting.OutdoorAmbient
 local originalFogEnd=Lighting.FogEnd
 
--- ==================== KONTEKS UNTUK FILE EKSTERNAL ====================
-_G.MilkyGeneralRibbon = {
-    content = GeneralContent,
-    screenGui = ScreenGui,
-    contentFrame = ContentFrame,
-    localPlayer = LocalPlayer,
-    flySpeed = function() return flySpeed end,
-    setFlySpeed = function(v) flySpeed = v end,
-    cleanUpFly = cleanUpFly,
-    cleanUpNoclip = cleanUpNoclip,
-    cleanUpHead = cleanUpHead,
-    walkTo = walkTo,
-    waypoints = waypoints,
-    updateWaypointList = updateWaypointList,
-}
+local GENERAL_RIBBON_URL="https://raw.githubusercontent.com/NightCheetah850/myroblox/refs/heads/main/modtools.lua"
 
--- ==================== LOADER RIBBON EKSTERNAL ====================
-local GENERAL_RIBBON_URL = "https://raw.githubusercontent.com/NightCheetah850/myroblox/refs/heads/main/modtools.lua"
+local ribbonCodeCache={}
 
-local ribbonCodeCache = {}
-
-local function showExternalError(container, msg)
-    local lbl = container:FindFirstChild("MilkyExternalError")
+local function showExternalError(container,msg)
+    local lbl=container:FindFirstChild("MilkyExternalError")
     if not lbl then
-        lbl = Instance.new("TextLabel")
-        lbl.Name = "MilkyExternalError"
-        lbl.Size = UDim2.new(1, -40, 0, 80)
-        lbl.Position = UDim2.new(0, 20, 0, 20)
-        lbl.BackgroundColor3 = Color3.fromRGB(80, 20, 20)
-        lbl.TextColor3 = Color3.fromRGB(255, 200, 200)
-        lbl.Font = Enum.Font.Gotham
-        lbl.TextSize = 13
-        lbl.TextWrapped = true
-        lbl.ZIndex = 10005
-        lbl.Parent = container
+        lbl=Instance.new("TextLabel")
+        lbl.Name="MilkyExternalError"
+        lbl.Size=UDim2.new(1,-40,0,80)
+        lbl.Position=UDim2.new(0,20,0,20)
+        lbl.BackgroundColor3=Color3.fromRGB(80,20,20)
+        lbl.TextColor3=Color3.fromRGB(255,200,200)
+        lbl.Font=Enum.Font.Gotham
+        lbl.TextSize=13
+        lbl.TextWrapped=true
+        lbl.ZIndex=10005
+        lbl.Parent=container
     end
-    lbl.Text = msg
-    lbl.Visible = true
+    lbl.Text=msg
+    lbl.Visible=true
 end
 
-local function loadExternalRibbon(url, container, chunkName)
+local function loadExternalRibbon(url,container,chunkName)
     if not container or not container.Parent then
         return
     end
 
-    local code = ribbonCodeCache[url]
+    local code=ribbonCodeCache[url]
     if not code then
-        local ok, result = pcall(function() return game:HttpGet(url) end)
-        if not ok or type(result) ~= "string" or #result == 0 then
-            showExternalError(container, "Gagal fetch ribbon: " .. tostring(result))
+        local ok,result=pcall(function() return game:HttpGet(url) end)
+        if not ok or type(result)~="string" or #result==0 then
+            showExternalError(container,"Gagal fetch ribbon: "..tostring(result))
             return
         end
-        ribbonCodeCache[url] = result
-        code = result
+        ribbonCodeCache[url]=result
+        code=result
     end
 
-    local fn, err = loadstring(code, chunkName)
+    local fn,err=loadstring(code,chunkName)
     if not fn then
-        showExternalError(container, "Error compile: " .. tostring(err))
+        showExternalError(container,"Error compile: "..tostring(err))
         return
     end
 
-    local ok2, err2 = pcall(fn)
+    local ok2,err2=pcall(fn)
     if not ok2 then
-        showExternalError(container, "Error runtime: " .. tostring(err2))
+        showExternalError(container,"Error runtime: "..tostring(err2))
         return
     end
 
-    local e = container:FindFirstChild("MilkyExternalError")
+    local e=container:FindFirstChild("MilkyExternalError")
     if e then e:Destroy() end
 end
 
 local function loadGeneralRibbon()
-    loadExternalRibbon(GENERAL_RIBBON_URL, GeneralContent, "MilkyGeneralRibbon")
+    loadExternalRibbon(GENERAL_RIBBON_URL,GeneralContent,"MilkyGeneralRibbon")
 end
 
--- ==================== FUNGSI UTAMA ====================
 local function update(input)
     local delta=input.Position-dragStart
     MainWindow.Position=UDim2.new(
@@ -1427,12 +1382,6 @@ local function cleanUpHead()
     headingPlayer=nil
 end
 
-local function cleanUpBrightness()
-    if isBrightnessEnabled then
-        toggleBrightness()
-    end
-end
-
 local function toggleBrightness()
     if isBrightnessEnabled then
         Lighting.Brightness=originalBrightness
@@ -1478,6 +1427,12 @@ local function toggleBrightness()
     end
 end
 
+local function cleanUpBrightness()
+    if isBrightnessEnabled then
+        toggleBrightness()
+    end
+end
+
 local function walkTo(targetPos)
     local character=LocalPlayer.Character
     if not character then return false end
@@ -1509,7 +1464,6 @@ local function walkTo(targetPos)
     return reached
 end
 
--- ==================== FUNGSI SCRIPT BLOX ====================
 local function searchScripts(query,filters)
     SearchStatusLabel.Text="Mencari script..."
     SearchStatusLabel.TextColor3=Color3.fromRGB(255,255,0)
@@ -1742,7 +1696,6 @@ local function updateScriptList()
     ScriptListScroll.CanvasSize=UDim2.new(0,0,0,contentHeight)
 end
 
--- ==================== FUNGSI LAINNYA ====================
 local function updatePlayerList()
     for _,child in ipairs(PlayerListScroll:GetChildren()) do
         if child:IsA("Frame") then
@@ -2071,7 +2024,6 @@ local function setWaypoint()
     end
 end
 
--- ==================== FUNGSI WINDOW CONTROLS ====================
 local function minimizeWindow()
     isMinimized=true
     local w=computeWindowSize().X.Offset
@@ -2097,7 +2049,6 @@ local function restoreWindow()
     MinimizeButton.Text="_"
 end
 
--- ==================== FUNGSI POPUP KONFIRMASI ====================
 local function showConfirmPopup()
     ConfirmPopup.Visible=true
     ConfirmPopup.Size=UDim2.new(0,0,0,0)
@@ -2121,7 +2072,6 @@ local function hideConfirmPopup()
     ConfirmPopup.Visible=false
 end
 
--- ==================== FUNGSI DESTROY SCRIPT ====================
 local function destroyScript()
     cleanUpFly()
     if isNoclipping then cleanUpNoclip() end
@@ -2156,7 +2106,6 @@ local function destroyScript()
     end
 end
 
--- ==================== FUNGSI RIBBON SWITCHING ====================
 local function switchRibbon(ribbonName)
     UtamaContent.Visible=false
     GeneralContent.Visible=false
@@ -2211,7 +2160,6 @@ local function switchRibbon(ribbonName)
     end
 end
 
--- ==================== FUNGSI FLY ====================
 local function toggleFly()
     if isFlying then
         cleanUpFly()
@@ -2294,7 +2242,6 @@ local function toggleFly()
     end
 end
 
--- ==================== FUNGSI NOCLIP ====================
 local function toggleNoclip()
     if isNoclipping then
         cleanUpNoclip()
@@ -2341,7 +2288,6 @@ local function toggleNoclip()
     end
 end
 
--- ==================== FUNGSI WALKSPEED ====================
 local function setWalkSpeed()
     local speed=tonumber(WalkSpeedBox.Text)
     if speed and speed>0 then
@@ -2374,7 +2320,6 @@ local function setWalkSpeed()
     end
 end
 
--- ==================== FLY SPEED SLIDER LOGIC ====================
 local flySliderDragging=false
 local FLY_MIN=120
 local FLY_MAX=700
@@ -2421,7 +2366,21 @@ end)
 
 updateFlySpeedSlider(1)
 
--- ==================== EVENT HANDLERS ====================
+_G.MilkyGeneralRibbon={
+    content=GeneralContent,
+    screenGui=ScreenGui,
+    contentFrame=ContentFrame,
+    localPlayer=LocalPlayer,
+    flySpeed=function() return flySpeed end,
+    setFlySpeed=function(v) flySpeed=v end,
+    cleanUpFly=cleanUpFly,
+    cleanUpNoclip=cleanUpNoclip,
+    cleanUpHead=cleanUpHead,
+    walkTo=walkTo,
+    waypoints=waypoints,
+    updateWaypointList=updateWaypointList,
+}
+
 TitleBar.InputBegan:Connect(function(input)
     if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
         dragging=true
@@ -2507,7 +2466,7 @@ WaypointBox.FocusLost:Connect(function(enterPressed)
     end
 end)
 
-SearchScriptButton.MouseButton1Click:Connect(function()
+local function performScriptSearch()
     local searchQuery=ScriptSearchBox.Text
     if searchQuery=="" then
         searchQuery=game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId).Name
@@ -2535,11 +2494,13 @@ SearchScriptButton.MouseButton1Click:Connect(function()
         TweenInfo.new(0.2,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
         {BackgroundColor3=Color3.fromRGB(0,120,215)}
     ):Play()
-end)
+end
+
+SearchScriptButton.MouseButton1Click:Connect(performScriptSearch)
 
 ScriptSearchBox.FocusLost:Connect(function(enterPressed)
     if enterPressed then
-        SearchScriptButton.MouseButton1Click:Wait()
+        performScriptSearch()
     end
 end)
 
@@ -2851,7 +2812,6 @@ UniversalFilter.MouseLeave:Connect(function()
     ):Play()
 end)
 
--- ==================== VIEWPORT RESIZE LISTENER ====================
 if workspace.CurrentCamera then
     workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
         if not isMinimized then
