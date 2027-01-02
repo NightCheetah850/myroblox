@@ -589,7 +589,7 @@ local PlayerListLayout=Instance.new("UIListLayout")
 PlayerListLayout.Padding=UDim.new(0,5)
 PlayerListLayout.Parent=PlayerListScroll
 
--- ==================== GENERAL CONTENT (dari file eksternal) ====================
+-- ==================== GENERAL CONTENT ====================
 local GeneralContent=Instance.new("Frame")
 GeneralContent.Size=UDim2.new(1,0,0,600)
 GeneralContent.Position=UDim2.new(0,0,0,0)
@@ -598,7 +598,7 @@ GeneralContent.Visible=false
 GeneralContent.ZIndex=10001
 GeneralContent.Parent=ContentScroll
 
--- ==================== EXTRA CONTENT (dari file eksternal) ====================
+-- ==================== EXTRA CONTENT (REMOTE SPY & LOOP) ====================
 local ExtraContent=Instance.new("Frame")
 ExtraContent.Size=UDim2.new(1,0,0,600)
 ExtraContent.Position=UDim2.new(0,0,0,0)
@@ -607,7 +607,163 @@ ExtraContent.Visible=false
 ExtraContent.ZIndex=10001
 ExtraContent.Parent=ContentScroll
 
--- Tween Content
+-- Tombol SimpleSpy (Infinite Yield)
+local SpyButton=Instance.new("TextButton")
+SpyButton.Size=UDim2.new(0,310,0,30)
+SpyButton.Position=UDim2.new(0,20,0,10)
+SpyButton.Text="Load SimpleSpy (Infinite Yield)"
+SpyButton.BackgroundColor3=Color3.fromRGB(120,0,215)
+SpyButton.TextColor3=Color3.fromRGB(255,255,255)
+SpyButton.Font=Enum.Font.GothamBold
+SpyButton.TextSize=13
+SpyButton.ZIndex=10002
+SpyButton.Parent=ExtraContent
+
+local SpyButtonCorner=Instance.new("UICorner")
+SpyButtonCorner.CornerRadius=UDim.new(0,6)
+SpyButtonCorner.Parent=SpyButton
+
+-- Placeholder kode remote
+local RemoteCodeBox=Instance.new("TextBox")
+RemoteCodeBox.Size=UDim2.new(0,240,0,180)
+RemoteCodeBox.Position=UDim2.new(0,20,0,50)
+RemoteCodeBox.BackgroundColor3=Color3.fromRGB(30,30,30)
+RemoteCodeBox.TextColor3=Color3.fromRGB(255,255,255)
+RemoteCodeBox.Font=Enum.Font.Code
+RemoteCodeBox.TextSize=12
+RemoteCodeBox.Text=""
+RemoteCodeBox.PlaceholderText="Tulis kode remote di sini..."
+RemoteCodeBox.TextWrapped=true
+RemoteCodeBox.TextXAlignment=Enum.TextXAlignment.Left
+RemoteCodeBox.TextYAlignment=Enum.TextYAlignment.Top
+RemoteCodeBox.ClearTextOnFocus=false
+RemoteCodeBox.MultiLine=true
+RemoteCodeBox.ZIndex=10002
+RemoteCodeBox.Parent=ExtraContent
+
+local RemoteCodeBoxCorner=Instance.new("UICorner")
+RemoteCodeBoxCorner.CornerRadius=UDim.new(0,6)
+RemoteCodeBoxCorner.Parent=RemoteCodeBox
+
+-- Toggle RUN / STOP
+local RunButton=Instance.new("TextButton")
+RunButton.Size=UDim2.new(0,60,0,60)
+RunButton.Position=UDim2.new(0,270,0,110)
+RunButton.Text="RUN"
+RunButton.BackgroundColor3=Color3.fromRGB(0,180,0)
+RunButton.TextColor3=Color3.fromRGB(255,255,255)
+RunButton.Font=Enum.Font.GothamBold
+RunButton.TextSize=14
+RunButton.ZIndex=10002
+RunButton.Parent=ExtraContent
+
+local RunButtonCorner=Instance.new("UICorner")
+RunButtonCorner.CornerRadius=UDim.new(0,8)
+RunButtonCorner.Parent=RunButton
+
+-- Placeholder interval (ms)
+local IntervalBox=Instance.new("TextBox")
+IntervalBox.Size=UDim2.new(0,120,0,25)
+IntervalBox.Position=UDim2.new(0,20,0,240)
+IntervalBox.BackgroundColor3=Color3.fromRGB(60,60,60)
+IntervalBox.TextColor3=Color3.fromRGB(255,255,255)
+IntervalBox.Font=Enum.Font.Gotham
+IntervalBox.TextSize=13
+IntervalBox.Text=""
+IntervalBox.PlaceholderText="Interval (ms) default 500"
+IntervalBox.ZIndex=10002
+IntervalBox.Parent=ExtraContent
+
+local IntervalBoxCorner=Instance.new("UICorner")
+IntervalBoxCorner.CornerRadius=UDim.new(0,6)
+IntervalBoxCorner.Parent=IntervalBox
+
+local IntervalLabel=Instance.new("TextLabel")
+IntervalLabel.Size=UDim2.new(0,150,0,25)
+IntervalLabel.Position=UDim2.new(0,150,0,240)
+IntervalLabel.BackgroundTransparency=1
+IntervalLabel.Text="min 100 ms, maks ∞"
+IntervalLabel.TextColor3=Color3.fromRGB(180,180,180)
+IntervalLabel.Font=Enum.Font.Gotham
+IntervalLabel.TextSize=11
+IntervalLabel.TextXAlignment=Enum.TextXAlignment.Left
+IntervalLabel.ZIndex=10002
+IntervalLabel.Parent=ExtraContent
+
+-- Variabel untuk loop remote
+local isRemoteLoopRunning = false
+local remoteLoopThread = nil
+
+-- Fungsi eksekusi loop remote
+local function startRemoteLoop()
+    if isRemoteLoopRunning then
+        return
+    end
+
+    local code = RemoteCodeBox.Text
+    if code == nil or code == "" then
+        RunButton.Text = "RUN"
+        RunButton.BackgroundColor3 = Color3.fromRGB(0, 180, 0)
+        return
+    end
+
+    local interval = tonumber(IntervalBox.Text)
+    if not interval then
+        interval = 500
+    end
+    if interval < 100 then
+        interval = 100
+    end
+    IntervalBox.Text = tostring(interval)
+
+    isRemoteLoopRunning = true
+    RunButton.Text = "STOP"
+    RunButton.BackgroundColor3 = Color3.fromRGB(220, 40, 40)
+
+    remoteLoopThread = task.spawn(function()
+        while isRemoteLoopRunning do
+            local success, err = pcall(function()
+                loadstring(code)()
+            end)
+            if not success then
+                warn("[Milky Remote Loop] Error: " .. tostring(err))
+            end
+            task.wait(interval / 1000)
+        end
+        isRemoteLoopRunning = false
+    end)
+end
+
+local function stopRemoteLoop()
+    isRemoteLoopRunning = false
+    if remoteLoopThread then
+        task.cancel(remoteLoopThread)
+        remoteLoopThread = nil
+    end
+    RunButton.Text = "RUN"
+    RunButton.BackgroundColor3 = Color3.fromRGB(0, 180, 0)
+end
+
+RunButton.MouseButton1Click:Connect(function()
+    if isRemoteLoopRunning then
+        stopRemoteLoop()
+    else
+        startRemoteLoop()
+    end
+end)
+
+-- Tombol SimpleSpy
+SpyButton.MouseButton1Click:Connect(function()
+    local spyURL = "https://raw.githubusercontent.com/infyiff/backup/main/SimpleSpyV3/main.lua"
+    local success, err = pcall(function()
+        loadstring(game:HttpGet(spyURL))()
+    end)
+    if not success then
+        warn("[Milky] Gagal memuat SimpleSpy: " .. tostring(err))
+    end
+end)
+
+-- ==================== TWEEN CONTENT ====================
 local TweenContent=Instance.new("Frame")
 TweenContent.Size=UDim2.new(1,0,0,600)
 TweenContent.Position=UDim2.new(0,0,0,0)
@@ -1007,24 +1163,11 @@ _G.MilkyGeneralRibbon = {
     updateWaypointList = updateWaypointList,
 }
 
-_G.MilkyExtraRibbon = {
-    content = ExtraContent,
-    screenGui = ScreenGui,
-    contentFrame = ContentFrame,
-    localPlayer = LocalPlayer,
-    flySpeed = function() return flySpeed end,
-    setFlySpeed = function(v) flySpeed = v end,
-    cleanUpFly = cleanUpFly,
-    cleanUpNoclip = cleanUpNoclip,
-    cleanUpHead = cleanUpHead,
-    walkTo = walkTo,
-    waypoints = waypoints,
-    updateWaypointList = updateWaypointList,
-}
+-- Extra tidak lagi memuat script eksternal
+_G.MilkyExtraRibbon = nil
 
--- ==================== LOADER RIBBON EKSTERNAL ====================
+-- ==================== LOADER RIBBON EKSTERNAL (HANYA GENERAL) ====================
 local GENERAL_RIBBON_URL = "https://raw.githubusercontent.com/NightCheetah850/myroblox/refs/heads/main/modtools.lua"
-local EXTRA_RIBBON_URL = "https://raw.githubusercontent.com/NightCheetah850/myroblox/refs/heads/main/extra.lua"
 
 local function showExternalError(container, msg)
     local lbl = container:FindFirstChild("MilkyExternalError")
@@ -1075,10 +1218,6 @@ end
 
 local function loadGeneralRibbon()
     loadExternalRibbon(GENERAL_RIBBON_URL, GeneralContent, "MilkyGeneralRibbonLoaded")
-end
-
-local function loadExtraRibbon()
-    loadExternalRibbon(EXTRA_RIBBON_URL, ExtraContent, "MilkyExtraRibbonLoaded")
 end
 
 -- ==================== FUNGSI UTAMA ====================
@@ -1861,6 +2000,7 @@ local function destroyScript()
     if isNoclipping then cleanUpNoclip() end
     cleanUpHead()
     cleanUpBrightness()
+    stopRemoteLoop()
 
     -- Panggil cleanup eksternal jika ada
     if _G.MilkyGeneralRibbon and _G.MilkyGeneralRibbon.cleanupModTools then
@@ -1950,7 +2090,7 @@ local function switchRibbon(ribbonName)
         ExtraRibbon.BackgroundColor3=Color3.fromRGB(0,120,215)
         ExtraRibbon.TextColor3=Color3.fromRGB(255,255,255)
         ExtraContent.Visible=true
-        loadExtraRibbon()
+        -- Extra sudah diinisialisasi langsung, tidak perlu load eksternal
     elseif ribbonName=="Tween" then
         TweenRibbon.BackgroundColor3=Color3.fromRGB(0,120,215)
         TweenRibbon.TextColor3=Color3.fromRGB(255,255,255)
