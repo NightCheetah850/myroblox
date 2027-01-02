@@ -19,6 +19,13 @@ for _,gui in ipairs(CoreGui:GetChildren()) do
     end
 end
 
+-- Stop any previous remote loop from earlier execution
+if _G.MilkyRemoteRunning then
+    _G.MilkyRemoteRunning=false
+    task.wait(0.2)
+end
+_G.MilkyRemoteRunning=false
+
 -- ==================== HELPER: RESPONSIVE SIZE & SCROLLABLE CANVAS ====================
 local function computeWindowSize()
     local cam=workspace.CurrentCamera
@@ -630,13 +637,256 @@ GeneralContent.Visible=false
 GeneralContent.Parent=ContentFrame
 setupAutoCanvas(GeneralContent)
 
--- ==================== EXTRA CONTENT (dari file eksternal) ====================
+-- ==================== EXTRA CONTENT - REMOTE ====================
 local ExtraContent=makeScrollableContent()
 ExtraContent.Visible=false
 ExtraContent.Parent=ContentFrame
+
+-- Tombol SimpleSpy (di atas placeholder, menggunakan SimpleSpy V3 Infinite Yield)
+local SimpleSpyButton=Instance.new("TextButton")
+SimpleSpyButton.Size=UDim2.new(0,310,0,30)
+SimpleSpyButton.Position=UDim2.new(0,20,0,10)
+SimpleSpyButton.Text="SimpleSpy (Infinite Yield)"
+SimpleSpyButton.BackgroundColor3=Color3.fromRGB(120,0,215)
+SimpleSpyButton.TextColor3=Color3.fromRGB(255,255,255)
+SimpleSpyButton.Font=Enum.Font.GothamBold
+SimpleSpyButton.TextSize=14
+SimpleSpyButton.ZIndex=10002
+SimpleSpyButton.Parent=ExtraContent
+
+local SimpleSpyButtonCorner=Instance.new("UICorner")
+SimpleSpyButtonCorner.CornerRadius=UDim.new(0,6)
+SimpleSpyButtonCorner.Parent=SimpleSpyButton
+
+SimpleSpyButton.MouseButton1Click:Connect(function()
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/SimpleSpy/main/SimpleSpyV3.lua"))()
+end)
+
+SimpleSpyButton.MouseEnter:Connect(function()
+    TweenService:Create(SimpleSpyButton,TweenInfo.new(0.2,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{BackgroundColor3=Color3.fromRGB(140,0,255)}):Play()
+end)
+
+SimpleSpyButton.MouseLeave:Connect(function()
+    TweenService:Create(SimpleSpyButton,TweenInfo.new(0.2,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{BackgroundColor3=Color3.fromRGB(120,0,215)}):Play()
+end)
+
+-- Remote Code Frame (kode + tombol RUN/STOP disampingnya)
+local RemoteCodeFrame=Instance.new("Frame")
+RemoteCodeFrame.Size=UDim2.new(0,310,0,150)
+RemoteCodeFrame.Position=UDim2.new(0,20,0,50)
+RemoteCodeFrame.BackgroundColor3=Color3.fromRGB(35,35,35)
+RemoteCodeFrame.ZIndex=10002
+RemoteCodeFrame.Parent=ExtraContent
+
+local RemoteCodeCorner=Instance.new("UICorner")
+RemoteCodeCorner.CornerRadius=UDim.new(0,6)
+RemoteCodeCorner.Parent=RemoteCodeFrame
+
+local RemoteCodeLabel=Instance.new("TextLabel")
+RemoteCodeLabel.Size=UDim2.new(1,0,0,22)
+RemoteCodeLabel.Position=UDim2.new(0,0,0,0)
+RemoteCodeLabel.BackgroundColor3=Color3.fromRGB(25,25,25)
+RemoteCodeLabel.Text="Remote Code"
+RemoteCodeLabel.TextColor3=Color3.fromRGB(255,255,255)
+RemoteCodeLabel.Font=Enum.Font.GothamBold
+RemoteCodeLabel.TextSize=14
+RemoteCodeLabel.ZIndex=10003
+RemoteCodeLabel.Parent=RemoteCodeFrame
+
+local RemoteCodeLabelCorner=Instance.new("UICorner")
+RemoteCodeLabelCorner.CornerRadius=UDim.new(0,6)
+RemoteCodeLabelCorner.Parent=RemoteCodeLabel
+
+local RemoteCodeBox=Instance.new("TextBox")
+RemoteCodeBox.Size=UDim2.new(0,220,0,120)
+RemoteCodeBox.Position=UDim2.new(0,5,0,27)
+RemoteCodeBox.BackgroundColor3=Color3.fromRGB(50,50,50)
+RemoteCodeBox.TextColor3=Color3.fromRGB(255,255,255)
+RemoteCodeBox.Font=Enum.Font.Code
+RemoteCodeBox.TextSize=12
+RemoteCodeBox.Text=""
+RemoteCodeBox.PlaceholderText="Tulis kode remote di sini..."
+RemoteCodeBox.TextWrapped=true
+RemoteCodeBox.TextXAlignment=Enum.TextXAlignment.Left
+RemoteCodeBox.TextYAlignment=Enum.TextYAlignment.Top
+RemoteCodeBox.ClearTextOnFocus=false
+RemoteCodeBox.MultiLine=true
+RemoteCodeBox.ZIndex=10002
+RemoteCodeBox.Parent=RemoteCodeFrame
+
+local RemoteCodeBoxCorner=Instance.new("UICorner")
+RemoteCodeBoxCorner.CornerRadius=UDim.new(0,4)
+RemoteCodeBoxCorner.Parent=RemoteCodeBox
+
+local RunButton=Instance.new("TextButton")
+RunButton.Size=UDim2.new(0,75,0,120)
+RunButton.Position=UDim2.new(0,230,0,27)
+RunButton.Text="RUN"
+RunButton.BackgroundColor3=Color3.fromRGB(0,180,0)
+RunButton.TextColor3=Color3.fromRGB(255,255,255)
+RunButton.Font=Enum.Font.GothamBold
+RunButton.TextSize=15
+RunButton.ZIndex=10002
+RunButton.Parent=RemoteCodeFrame
+
+local RunButtonCorner=Instance.new("UICorner")
+RunButtonCorner.CornerRadius=UDim.new(0,4)
+RunButtonCorner.Parent=RunButton
+
+-- Interval Frame (placeholder kecil untuk angka ms)
+local IntervalFrame=Instance.new("Frame")
+IntervalFrame.Size=UDim2.new(0,310,0,30)
+IntervalFrame.Position=UDim2.new(0,20,0,210)
+IntervalFrame.BackgroundTransparency=1
+IntervalFrame.ZIndex=10002
+IntervalFrame.Parent=ExtraContent
+
+local IntervalLabel=Instance.new("TextLabel")
+IntervalLabel.Size=UDim2.new(0,155,1,0)
+IntervalLabel.Position=UDim2.new(0,0,0,0)
+IntervalLabel.BackgroundTransparency=1
+IntervalLabel.Text="Interval Loop (ms):"
+IntervalLabel.TextColor3=Color3.fromRGB(255,255,255)
+IntervalLabel.Font=Enum.Font.Gotham
+IntervalLabel.TextSize=14
+IntervalLabel.TextXAlignment=Enum.TextXAlignment.Left
+IntervalLabel.ZIndex=10002
+IntervalLabel.Parent=IntervalFrame
+
+local IntervalBox=Instance.new("TextBox")
+IntervalBox.Size=UDim2.new(0,80,1,0)
+IntervalBox.Position=UDim2.new(0,155,0,0)
+IntervalBox.BackgroundColor3=Color3.fromRGB(60,60,60)
+IntervalBox.TextColor3=Color3.fromRGB(255,255,255)
+IntervalBox.Font=Enum.Font.Gotham
+IntervalBox.TextSize=14
+IntervalBox.Text=""
+IntervalBox.PlaceholderText="500"
+IntervalBox.ZIndex=10002
+IntervalBox.Parent=IntervalFrame
+
+local IntervalBoxCorner=Instance.new("UICorner")
+IntervalBoxCorner.CornerRadius=UDim.new(0,6)
+IntervalBoxCorner.Parent=IntervalBox
+
+local IntervalHint=Instance.new("TextLabel")
+IntervalHint.Size=UDim2.new(0,70,1,0)
+IntervalHint.Position=UDim2.new(1,-70,0,0)
+IntervalHint.BackgroundTransparency=1
+IntervalHint.Text="(min 100)"
+IntervalHint.TextColor3=Color3.fromRGB(150,150,150)
+IntervalHint.Font=Enum.Font.Gotham
+IntervalHint.TextSize=11
+IntervalHint.TextXAlignment=Enum.TextXAlignment.Right
+IntervalHint.ZIndex=10002
+IntervalHint.Parent=IntervalFrame
+
 setupAutoCanvas(ExtraContent)
 
--- Tween Content (scrollable)
+-- ==================== REMOTE LOOP LOGIC ====================
+local remoteRunning=false
+local remoteInterval=500
+local remoteFunction=nil
+
+local function stopRemoteLoop()
+    _G.MilkyRemoteRunning=false
+    remoteRunning=false
+    if RunButton and RunButton.Parent then
+        RunButton.Text="RUN"
+        RunButton.BackgroundColor3=Color3.fromRGB(0,180,0)
+    end
+end
+
+local function getIntervalMs()
+    local v=tonumber(IntervalBox.Text)
+    if not v then return 500 end
+    if v<100 then return 100 end
+    return v
+end
+
+local function startRemoteLoop()
+    local code=RemoteCodeBox.Text
+    if not code or code:match("^%s*$") then
+        TweenService:Create(RemoteCodeBox,TweenInfo.new(0.2),{BackgroundColor3=Color3.fromRGB(150,0,0)}):Play()
+        task.wait(0.3)
+        TweenService:Create(RemoteCodeBox,TweenInfo.new(0.2),{BackgroundColor3=Color3.fromRGB(50,50,50)}):Play()
+        return
+    end
+
+    local fn,err=loadstring(code,"MilkyRemote")
+    if not fn then
+        RunButton.Text="ERROR"
+        RunButton.BackgroundColor3=Color3.fromRGB(200,0,0)
+        task.wait(1)
+        if not remoteRunning then
+            RunButton.Text="RUN"
+            RunButton.BackgroundColor3=Color3.fromRGB(0,180,0)
+        end
+        warn("[MilkyRemote] Compile error: "..tostring(err))
+        return
+    end
+
+    remoteFunction=fn
+    remoteInterval=getIntervalMs()
+    remoteRunning=true
+    _G.MilkyRemoteRunning=true
+
+    RunButton.Text="STOP"
+    RunButton.BackgroundColor3=Color3.fromRGB(220,60,60)
+
+    task.spawn(function()
+        while _G.MilkyRemoteRunning do
+            local ok,execErr=pcall(remoteFunction)
+            if not ok then
+                warn("[MilkyRemote] Runtime error: "..tostring(execErr))
+            end
+            if not _G.MilkyRemoteRunning then break end
+            local start=tick()
+            local dur=remoteInterval/1000
+            while _G.MilkyRemoteRunning do
+                if tick()-start>=dur then break end
+                task.wait(0.02)
+            end
+        end
+        remoteRunning=false
+    end)
+end
+
+RunButton.MouseButton1Click:Connect(function()
+    if remoteRunning then
+        stopRemoteLoop()
+    else
+        startRemoteLoop()
+    end
+end)
+
+IntervalBox.FocusLost:Connect(function()
+    local v=tonumber(IntervalBox.Text)
+    if not v then
+        IntervalBox.Text=""
+        IntervalBox.PlaceholderText="500"
+    elseif v<100 then
+        IntervalBox.Text="100"
+    end
+end)
+
+RunButton.MouseEnter:Connect(function()
+    if remoteRunning then
+        TweenService:Create(RunButton,TweenInfo.new(0.2),{BackgroundColor3=Color3.fromRGB(255,80,80)}):Play()
+    else
+        TweenService:Create(RunButton,TweenInfo.new(0.2),{BackgroundColor3=Color3.fromRGB(0,150,0)}):Play()
+    end
+end)
+
+RunButton.MouseLeave:Connect(function()
+    if remoteRunning then
+        TweenService:Create(RunButton,TweenInfo.new(0.2),{BackgroundColor3=Color3.fromRGB(220,60,60)}):Play()
+    else
+        TweenService:Create(RunButton,TweenInfo.new(0.2),{BackgroundColor3=Color3.fromRGB(0,180,0)}):Play()
+    end
+end)
+
+-- ==================== TWEEN CONTENT (scrollable) ====================
 local TweenContent=makeScrollableContent()
 TweenContent.Visible=false
 TweenContent.Parent=ContentFrame
@@ -732,7 +982,7 @@ WaypointListLayout.Parent=WaypointListScroll
 
 setupAutoCanvas(TweenContent)
 
--- Script Content (scrollable)
+-- ==================== SCRIPT CONTENT (scrollable) ====================
 local ScriptContent=makeScrollableContent()
 ScriptContent.Visible=false
 ScriptContent.Parent=ContentFrame
@@ -1034,24 +1284,8 @@ _G.MilkyGeneralRibbon = {
     updateWaypointList = updateWaypointList,
 }
 
-_G.MilkyExtraRibbon = {
-    content = ExtraContent,
-    screenGui = ScreenGui,
-    contentFrame = ContentFrame,
-    localPlayer = LocalPlayer,
-    flySpeed = function() return flySpeed end,
-    setFlySpeed = function(v) flySpeed = v end,
-    cleanUpFly = cleanUpFly,
-    cleanUpNoclip = cleanUpNoclip,
-    cleanUpHead = cleanUpHead,
-    walkTo = walkTo,
-    waypoints = waypoints,
-    updateWaypointList = updateWaypointList,
-}
-
 -- ==================== LOADER RIBBON EKSTERNAL ====================
 local GENERAL_RIBBON_URL = "https://raw.githubusercontent.com/NightCheetah850/myroblox/refs/heads/main/modtools.lua"
-local EXTRA_RIBBON_URL = "https://raw.githubusercontent.com/NightCheetah850/myroblox/refs/heads/main/extra.lua"
 
 local ribbonCodeCache = {}
 
@@ -1108,10 +1342,6 @@ end
 
 local function loadGeneralRibbon()
     loadExternalRibbon(GENERAL_RIBBON_URL, GeneralContent, "MilkyGeneralRibbon")
-end
-
-local function loadExtraRibbon()
-    loadExternalRibbon(EXTRA_RIBBON_URL, ExtraContent, "MilkyExtraRibbon")
 end
 
 -- ==================== FUNGSI UTAMA ====================
@@ -1898,11 +2128,12 @@ local function destroyScript()
     cleanUpHead()
     cleanUpBrightness()
 
+    if stopRemoteLoop then
+        pcall(stopRemoteLoop)
+    end
+
     if _G.MilkyGeneralRibbon and _G.MilkyGeneralRibbon.cleanupModTools then
         pcall(_G.MilkyGeneralRibbon.cleanupModTools)
-    end
-    if _G.MilkyExtraRibbon and _G.MilkyExtraRibbon.cleanupExtra then
-        pcall(_G.MilkyExtraRibbon.cleanupExtra)
     end
 
     _G.MilkyGeneralRibbon=nil
@@ -1958,7 +2189,6 @@ local function switchRibbon(ribbonName)
         ExtraRibbon.BackgroundColor3=Color3.fromRGB(0,120,215)
         ExtraRibbon.TextColor3=Color3.fromRGB(255,255,255)
         ExtraContent.Visible=true
-        loadExtraRibbon()
     elseif ribbonName=="Tween" then
         TweenRibbon.BackgroundColor3=Color3.fromRGB(0,120,215)
         TweenRibbon.TextColor3=Color3.fromRGB(255,255,255)
